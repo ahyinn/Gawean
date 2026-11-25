@@ -20,7 +20,7 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'confirmed', 'min:8'],
-            'roles' => ['required', 'array', 'min:1'],
+            'roles' => ['nullable', 'array'],
             'roles.*' => ['in:freelancer,client'],
         ]);
 
@@ -28,12 +28,17 @@ class AuthController extends Controller
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => Hash::make($data['password']),
-            'is_freelancer' => in_array('freelancer', $data['roles']),
-            'is_client' => in_array('client', $data['roles']),
+            'is_freelancer' => in_array('freelancer', $data['roles'] ?? []),
+            'is_client' => in_array('client', $data['roles'] ?? []),
         ]);
 
         Auth::login($user);
         $request->session()->regenerate();
+
+        // Tanpa peran dari form -> lanjut ke layar "pilih peran"
+        if (empty($data['roles'])) {
+            return redirect()->route('onboarding.role')->with('success', 'Akun berhasil dibuat.');
+        }
 
         return redirect()->route('home')->with('success', 'Akun berhasil dibuat.');
     }

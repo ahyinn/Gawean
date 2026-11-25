@@ -6,16 +6,16 @@ use App\Models\Order;
 use App\Models\Service;
 use App\Notifications\GaweanNotification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
 class OrderController extends Controller
 {
-    private const PAYMENT_METHODS = [
-        'transfer_bca' => ['label' => 'Transfer Bank BCA', 'icon' => 'bi-bank'],
-        'transfer_bri' => ['label' => 'Transfer Bank BRI', 'icon' => 'bi-bank'],
-        'qris' => ['label' => 'QRIS', 'icon' => 'bi-qr-code'],
-        'ewallet' => ['label' => 'E-Wallet (OVO/GoPay/DANA)', 'icon' => 'bi-wallet2'],
-    ];
+    // Daftar metode + tujuan pembayaran ada di config/payment.php
+    private function paymentMethods(): array
+    {
+        return config('payment.methods', []);
+    }
 
     // Buat pesanan baru -> lanjut ke halaman pembayaran
     public function store(Request $request, Service $service)
@@ -58,7 +58,7 @@ class OrderController extends Controller
 
         return view('orders.pay', [
             'order' => $order->load('service'),
-            'methods' => self::PAYMENT_METHODS,
+            'methods' => $this->paymentMethods(),
         ]);
     }
 
@@ -69,16 +69,15 @@ class OrderController extends Controller
         abort_unless($order->canUploadProof(), 403, 'Bukti pembayaran sudah dikirim dan sedang diproses.');
 
         $data = $request->validate([
-            'payment_method' => ['required', 'in:' . implode(',', array_keys(self::PAYMENT_METHODS))],
+            'payment_method' => ['required', 'in:' . implode(',', array_keys($this->paymentMethods()))],
             'proof' => ['required', 'image', 'max:4096'],
         ]);
 
         // Hapus bukti lama kalau ini upload ulang (setelah sebelumnya ditolak admin)
-        if ($order->payment_proof) {
-            Storage::disk('public')->delete($order->payment_proof);
-        }
+        Order::deleteProofFile($order->payment_proof);
 
-        $path = $request->file('proof')->store('payment-proofs', 'public');
+        // Disk 'local' = privat (storage/app/private), tidak bisa dibuka lewat URL publik
+        $path = $request->file('proof')->store('payment-proofs', 'local');
 
         $order->update([
             'payment_method' => $data['payment_method'],
@@ -88,6 +87,65 @@ class OrderController extends Controller
         ]);
 
         return redirect()->route('orders.mine')->with('success', 'Bukti pembayaran terkirim. Menunggu verifikasi admin.');
+    }
+
+    // Pembeli memeriksa hasil: konfirmasi selesai (dana cair ke freelancer) atau minta revisi
+    public function confirmDelivery(Request $request, Order $order)
+    {
+        abort_unless($order->buyer_id === auth()->id(), 403);
+        abort_unless($order->status === 'dikirim' && $order->isHeld(), 403, 'Pesanan ini belum menunggu konfirmasimu.');
+
+        $data = $request->validate([
+            'action' => ['required', 'in:selesai,revisi'],
+        ]);
+
+        $order->loadMissing('service.user');
+        $title = $order->service->title;
+
+        if ($data['action'] === 'selesai') {
+            $order->update(['status' => 'selesai', 'payment_status' => Order::PAY_DICAIRKAN]);
+
+            $order->service->user->notify(new GaweanNotification(
+                'Pesanan selesai',
+                auth()->user()->name.' mengonfirmasi pesanan "'.$title.'" selesai. Dana diteruskan kepadamu.',
+                route('orders.incoming', [], false),
+                'bi-check2-all'
+            ));
+
+            return back()->with('success', 'Pesanan dikonfirmasi selesai. Jangan lupa beri ulasan untuk freelancer.');
+        }
+
+        $order->update(['status' => 'diterima']);
+
+        $order->service->user->notify(new GaweanNotification(
+            'Pembeli meminta revisi',
+            auth()->user()->name.' meminta revisi untuk pesanan "'.$title.'". Silakan perbaiki lalu kirim hasil lagi.',
+            route('orders.incoming', [], false),
+            'bi-arrow-repeat'
+        ));
+
+        return back()->with('success', 'Permintaan revisi dikirim ke freelancer.');
+    }
+
+    // Bukti pembayaran: hanya pembeli pemilik pesanan dan admin
+    public function proof(Order $order)
+    {
+        $isAdmin = Auth::guard('admin')->check();
+        $isBuyer = auth()->check() && $order->buyer_id === auth()->id();
+        abort_unless($isAdmin || $isBuyer, 403);
+        abort_unless($order->payment_proof, 404);
+
+        // 'local' = lokasi baru (privat); 'public' = data lama sebelum dipindah (lihat: php artisan proofs:privatize)
+        foreach (['local', 'public'] as $disk) {
+            if (Storage::disk($disk)->exists($order->payment_proof)) {
+                return Storage::disk($disk)->response($order->payment_proof, null, [
+                    'Cache-Control' => 'private, no-store',
+                    'X-Content-Type-Options' => 'nosniff',
+                ]);
+            }
+        }
+
+        abort(404);
     }
 
     // Daftar pesanan yang saya buat (sebagai pembeli)
@@ -117,13 +175,14 @@ class OrderController extends Controller
         abort_unless($order->isHeld(), 403, 'Pesanan belum diverifikasi pembayarannya oleh admin.');
 
         $data = $request->validate([
-            'status' => ['required', 'in:diterima,ditolak,selesai'],
+            'status' => ['required', 'in:diterima,ditolak,dikirim,selesai'],
         ]);
 
-        // Alur: menunggu -> (diterima | ditolak); diterima -> selesai. Selain itu tidak boleh.
+        // Alur freelancer: menunggu -> (diterima | ditolak); diterima -> dikirim (kirim hasil).
+        // "selesai" HANYA lewat konfirmasi pembeli (confirmDelivery), jadi selalu ditolak di sini.
         $allowed = [
             'menunggu' => ['diterima', 'ditolak'],
-            'diterima' => ['selesai'],
+            'diterima' => ['dikirim'],
         ];
         abort_unless(
             in_array($data['status'], $allowed[$order->status] ?? [], true),
@@ -136,8 +195,6 @@ class OrderController extends Controller
         // Efek ke status pembayaran mengikuti keputusan freelancer
         if ($data['status'] === 'ditolak') {
             $order->payment_status = Order::PAY_REFUNDED; // dana dikembalikan ke pembeli
-        } elseif ($data['status'] === 'selesai') {
-            $order->payment_status = Order::PAY_DICAIRKAN; // dana cair ke freelancer
         }
 
         $order->save();
@@ -147,7 +204,7 @@ class OrderController extends Controller
         [$notifTitle, $notifMessage, $notifIcon] = match ($order->status) {
             'diterima' => ['Pesanan diterima', 'Freelancer menerima pesanan "'.$title.'" dan mulai mengerjakannya.', 'bi-check2-circle'],
             'ditolak' => ['Pesanan ditolak', 'Pesanan "'.$title.'" ditolak freelancer. Dana akan dikembalikan.', 'bi-x-circle'],
-            'selesai' => ['Pesanan selesai', 'Pesanan "'.$title.'" sudah selesai dikerjakan.', 'bi-check2-all'],
+            'dikirim' => ['Hasil pesanan dikirim', 'Freelancer mengirim hasil pesanan "'.$title.'". Periksa lalu konfirmasi selesai atau minta revisi.', 'bi-box-seam'],
         };
         $order->buyer->notify(new GaweanNotification(
             $notifTitle,

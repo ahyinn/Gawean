@@ -4,322 +4,279 @@
 @section('content')
 @php
     $isSearching = request()->anyFilled(['q', 'category', 'max_price']);
+    $activeCategory = $categories->firstWhere('id', (int) request('category'));
+    $me = auth()->user();
+    $keep = fn (array $extra = []) => array_filter(array_merge([
+        'q' => request('q'), 'category' => request('category'), 'max_price' => request('max_price'), 'sort' => request('sort'),
+    ], $extra));
 @endphp
 
-{{-- ===================== BERANDA POLOS ===================== --}}
-@unless($isSearching)
-
-    {{-- Hero --}}
-    <section class="g-hero">
-        <div class="g-hero-inner">
-            <span class="g-hero-eyebrow"><i class="bi bi-mortarboard-fill"></i> Dibuat oleh &amp; untuk mahasiswa</span>
-            <h1>Butuh jasa? Serahkan pada <span class="g-mark">freelancer mahasiswa</span> terbaik.</h1>
-            <p class="g-hero-sub">Desain, video, foto, presentasi, sampai website — temukan jasa berkualitas dengan harga bersahabat, langsung dari mahasiswa di kampusmu.</p>
-
-            <form method="GET" action="{{ route('home') }}" class="g-hero-search">
-                <i class="bi bi-search lead"></i>
-                <input type="text" name="q" value="{{ request('q') }}" placeholder="Cari jasa: desain, video, coding..." aria-label="Cari jasa">
-                <button type="submit" class="btn btn-accent"><span>Cari</span> <i class="bi bi-arrow-right"></i></button>
-            </form>
-
-            <div class="g-hero-tags">
-                <span>Rekomendasi:</span>
-                @foreach($categories->take(5) as $category)
-                    <a href="{{ route('home', ['category' => $category->id]) }}">{{ $category->name }}</a>
-                @endforeach
-            </div>
-        </div>
-
-        @php
-            // Angka asli dari database (bukan angka karangan)
-            $statFreelancers = \App\Models\User::where('is_freelancer', true)->count();
-            $statServices = \App\Models\Service::count();
-        @endphp
-        <div class="g-hero-stats">
-            <div class="g-hero-stat">
-                <span class="ico"><i class="bi bi-people-fill"></i></span>
-                <div><strong>{{ number_format($statFreelancers, 0, ',', '.') }}</strong><small>Freelancer mahasiswa</small></div>
-            </div>
-            <div class="g-hero-stat">
-                <span class="ico"><i class="bi bi-briefcase-fill"></i></span>
-                <div><strong>{{ number_format($statServices, 0, ',', '.') }}</strong><small>Jasa tersedia</small></div>
-            </div>
-            <div class="g-hero-stat">
-                <span class="ico"><i class="bi bi-grid-fill"></i></span>
-                <div><strong>{{ $categories->count() }}</strong><small>Kategori jasa</small></div>
-            </div>
-        </div>
-    </section>
-
-@endunless
-
-{{-- ===================== KARTU KATEGORI ===================== --}}
 @if($isSearching)
-    <div class="g-crumbs mb-3">
-        <a href="{{ route('home') }}">Beranda</a>
-        <i class="bi bi-chevron-right small"></i>
-        <span class="cur">
-            @php $crumbCategory = $categories->firstWhere('id', (int) request('category')); @endphp
-            {{ $crumbCategory ? $crumbCategory->name : 'Hasil pencarian' }}
-        </span>
+{{-- ============================ DAFTAR JASA / HASIL PENCARIAN ============================ --}}
+<div class="fv-wrap" style="padding-bottom:8px">
+    <div class="fv-crumb">
+        <a href="{{ route('home') }}" aria-label="Beranda"><i class="bi bi-house-door"></i></a>
+        <span>/</span>
+        <span>{{ $activeCategory ? $activeCategory->name : 'Hasil pencarian' }}</span>
     </div>
-@else
-    <div class="mb-2">
-        <span class="g-kicker">Kategori Pilihan</span>
-        <h2 class="g-section-title">Eksplorasi ragam keahlian mahasiswa bertalenta</h2>
-    </div>
-@endif
 
-<div class="g-carousel">
-    <button type="button" class="g-arrow g-arrow-prev" aria-label="Sebelumnya"><i class="bi bi-chevron-left"></i></button>
-    <div class="g-track">
-        @foreach($categories as $category)
-            <a href="{{ route('home', ['category' => $category->id]) }}"
-               class="g-cat-card {{ request('category') == $category->id ? 'active' : '' }}">
-                <span class="ico"><i class="bi {{ $category->icon }}"></i></span>
-                <span class="name">{{ $category->name }}</span>
-                <span class="foot"><span>{{ request('category') == $category->id ? 'Dipilih' : 'Jelajahi' }}</span><i class="bi bi-arrow-right"></i></span>
-            </a>
+    <h1 class="fv-h1">
+        @if(request('q'))
+            Hasil untuk &ldquo;{{ request('q') }}&rdquo;
+        @elseif($activeCategory)
+            {{ $activeCategory->name }}
+        @else
+            Semua jasa
+        @endif
+    </h1>
+    <p class="fv-lead">
+        @if($activeCategory && ! request('q'))
+            Jasa {{ \Illuminate\Support\Str::lower($activeCategory->name) }} dari freelancer mahasiswa.
+        @else
+            Temukan freelancer mahasiswa untuk kebutuhanmu.
+        @endif
+    </p>
+
+    <div class="fv-styles">
+        <a href="{{ route('home', $keep(['category' => null])) ?: route('home') }}" class="fv-style {{ ! $activeCategory ? 'is-active' : '' }}"><i class="bi bi-grid"></i> Semua</a>
+        @foreach($categories as $c)
+            <a href="{{ route('home', $keep(['category' => $c->id])) }}" class="fv-style {{ $activeCategory && $activeCategory->id === $c->id ? 'is-active' : '' }}"><i class="bi {{ $c->icon }}"></i> {{ $c->name }}</a>
         @endforeach
     </div>
-    <button type="button" class="g-arrow g-arrow-next" aria-label="Berikutnya"><i class="bi bi-chevron-right"></i></button>
+
+    <form method="GET" action="{{ route('home') }}" class="fv-filters">
+        <input type="hidden" name="q" value="{{ request('q') }}">
+        <input type="hidden" name="category" value="{{ request('category') }}">
+
+        <details class="fv-drop" @if(request('max_price')) open @endif>
+            <summary>Anggaran @if(request('max_price'))<span class="fv-mute">· maks. Rp {{ number_format((int) request('max_price'), 0, ',', '.') }}</span>@endif <i class="bi bi-chevron-down" style="font-size:13px"></i></summary>
+            <div class="fv-drop-body">
+                <label for="max_price">Harga maksimal (Rp)</label>
+                <input id="max_price" type="number" min="0" name="max_price" value="{{ request('max_price') }}" placeholder="Tanpa batas">
+                <div style="display:flex;gap:8px">
+                    <button class="fv-btn fv-btn--sm" type="submit">Terapkan</button>
+                    <a class="fv-btn fv-btn--sm fv-btn--line" href="{{ route('home', $keep(['max_price' => null])) ?: route('home') }}">Hapus</a>
+                </div>
+            </div>
+        </details>
+
+        <span class="fv-count">{{ number_format($services->total(), 0, ',', '.') }} hasil</span>
+        <label class="fv-sort">Urutkan:
+            <select name="sort" onchange="this.form.submit()" aria-label="Urutkan">
+                <option value="terbaru" @selected(request('sort', 'terbaru') === 'terbaru')>Terbaru</option>
+                <option value="termurah" @selected(request('sort') === 'termurah')>Harga terendah</option>
+                <option value="termahal" @selected(request('sort') === 'termahal')>Harga tertinggi</option>
+            </select>
+        </label>
+    </form>
+
+    <div class="fv-grid" style="margin-top:32px">
+        @forelse($services as $service)
+            <x-service-card :service="$service" />
+        @empty
+            <div class="fv-empty">
+                <h3>Belum ada jasa yang cocok</h3>
+                <p class="fv-mute" style="margin:0 0 20px">Coba ubah kata kunci, kategori, atau batas harga.</p>
+                <a href="{{ route('home') }}" class="fv-btn">Hapus semua filter</a>
+            </div>
+        @endforelse
+    </div>
+    <div style="margin-top:40px">{{ $services->links() }}</div>
 </div>
 
-{{-- ===================== JASA POPULER =====================
-     Sumber datanya HANYA tabel categories, jadi tampilan beranda tidak berubah
-     ketika freelancer menambah/menghapus jasa. --}}
-@unless($isSearching)
-    @php
-        $mockByCategory = [
-            'desain-grafis' => 'palette',
-            'fotografi' => 'photo',
-            'pembuatan-presentasi' => 'slide',
-            'pengembangan-web' => 'web',
-            'penyuntingan-video' => 'video',
-        ];
-    @endphp
+@else
+@guest
+{{-- ============================ BERANDA TAMU ============================ --}}
+<section class="fv-hero">
+    @if(file_exists(public_path('video/hero.mp4')))
+        <video autoplay muted loop playsinline preload="metadata" aria-hidden="true"
+               @if(file_exists(public_path('video/hero.jpg'))) poster="{{ asset('video/hero.jpg') }}" @endif>
+            <source src="{{ asset('video/hero.mp4') }}" type="video/mp4">
+        </video>
+    @else
+        <div class="fv-hero-bg" aria-hidden="true"></div>
+    @endif
+    <div class="fv-wrap fv-hero-in">
+        <h1>Butuh bantuan? Cari mahasiswa yang jago</h1>
+        <form id="heroSearch" method="GET" action="{{ route('home') }}" role="search" class="fv-hero-search">
+            <label for="heroQ" class="fv-sr">Cari jasa</label>
+            <input id="heroQ" type="search" name="q" placeholder="Coba: desain logo, edit video, website">
+            <button type="submit" aria-label="Cari"><i class="bi bi-search"></i></button>
+        </form>
+        <div class="fv-hero-chips">
+            @foreach($categories->take(5) as $c)
+                <a href="{{ route('home', ['category' => $c->id]) }}">{{ $c->name }} <i class="bi bi-arrow-right"></i></a>
+            @endforeach
+        </div>
+    </div>
+</section>
 
-    <section class="g-dark">
-        <div class="g-dark-head">
-            <div>
-                <span class="g-kicker">Jasa Populer</span>
-                <h2 class="g-section-title">Jasa populer mahasiswa</h2>
-                <p class="sub">Pilih kategori, lalu lihat freelancer mahasiswa yang siap mengerjakan pesananmu.</p>
-            </div>
+@php
+    $statFreelancers = \App\Models\User::where('is_freelancer', true)->count();
+    $statServices = \App\Models\Service::count();
+    $popularImages = \App\Models\Service::whereNotNull('image')->latest()->get(['category_id', 'image'])->unique('category_id')->pluck('image', 'category_id');
+    $pastels = ['#c9f0dc', '#fbd9d0', '#efe3a6', '#d9e6fb', '#f3d4ea', '#dcd6f7'];
+@endphp
+
+<div class="fv-wrap">
+    <dl class="fv-stats" style="margin:0">
+        <div><strong>{{ number_format($statFreelancers, 0, ',', '.') }}</strong>freelancer mahasiswa</div>
+        <div><strong>{{ number_format($statServices, 0, ',', '.') }}</strong>jasa tersedia</div>
+        <div><strong>{{ $categories->count() }}</strong>kategori</div>
+    </dl>
+
+    @if($categories->isNotEmpty())
+        <div class="fv-catgrid">
+            @foreach($categories as $c)
+                <a href="{{ route('home', ['category' => $c->id]) }}" class="fv-catcard">
+                    <i class="bi {{ $c->icon }}"></i>
+                    <span>{{ $c->name }}<small>{{ $c->services_count }} jasa</small></span>
+                </a>
+            @endforeach
         </div>
 
-        <div class="g-carousel">
-            <button type="button" class="g-arrow g-arrow-prev" aria-label="Sebelumnya"><i class="bi bi-chevron-left"></i></button>
-            <div class="g-track">
-                @foreach($categories as $category)
-                    @php $mock = $mockByCategory[$category->slug] ?? null; @endphp
-                    <a href="{{ route('home', ['category' => $category->id]) }}" class="g-pop">
-                        <div class="g-pop-media">
-                            @if($mock)
-                                <div class="g-mock">
-                                    @if($mock === 'palette')
-                                        <div class="m-swatches">
-                                            <span class="m-swatch" style="background:#FACC15"></span>
-                                            <span class="m-swatch" style="background:#FFFFFF"></span>
-                                            <span class="m-swatch" style="background:#858383"></span>
-                                            <span class="m-swatch" style="background:#0A0A0A;border-color:rgba(250,204,21,.6);color:#FACC15;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.8rem">G</span>
-                                        </div>
-                                    @elseif($mock === 'photo')
-                                        <div class="m-photo"><i class="bi bi-camera-fill"></i></div>
-                                    @elseif($mock === 'slide')
-                                        <div class="m-slide">
-                                            <div class="m-bar y"></div>
-                                            <div style="display:flex;flex-direction:column;gap:5px">
-                                                <div class="m-bar"></div>
-                                                <div class="m-bar" style="width:75%"></div>
-                                            </div>
-                                        </div>
-                                    @elseif($mock === 'web')
-                                        <div class="m-browser">
-                                            <div class="top"><span></span><span></span><span></span></div>
-                                            <div class="body">
-                                                <div class="m-bar y"></div>
-                                                <div class="m-bar"></div>
-                                                <div class="m-bar" style="width:70%"></div>
-                                            </div>
-                                        </div>
-                                    @elseif($mock === 'video')
-                                        <div class="m-phone"><i class="bi bi-play-circle-fill"></i><div class="tl"><span></span></div></div>
-                                    @endif
-                                </div>
+        <section class="fv-sec">
+            <h2 class="fv-h2" style="margin-bottom:28px">Jasa populer</h2>
+            <div data-carousel class="fv-car">
+                <button type="button" data-prev aria-label="Sebelumnya" class="fv-arrow fv-arrow--prev"><i class="bi bi-chevron-left"></i></button>
+                <button type="button" data-next aria-label="Berikutnya" class="fv-arrow"><i class="bi bi-chevron-right"></i></button>
+                <div class="track fv-track">
+                    @foreach($categories as $c)
+                        <a href="{{ route('home', ['category' => $c->id]) }}" class="fv-pop-card">
+                            <h3>{{ $c->name }}</h3>
+                            @if(isset($popularImages[$c->id]))
+                                <div class="fv-pop-img"><img src="{{ asset('storage/'.$popularImages[$c->id]) }}" alt="" loading="lazy"></div>
                             @else
-                                <i class="bi {{ $category->icon }}"></i>
+                                <div class="fv-pop-img" style="background:{{ $pastels[$loop->index % count($pastels)] }};color:#013914"><i class="bi {{ $c->icon }}"></i></div>
                             @endif
-                        </div>
-                        <div class="ttl">{{ $category->name }}</div>
-                        <div class="go"><span>Jelajahi kategori</span><i class="bi bi-arrow-up-right"></i></div>
-                    </a>
-                @endforeach
-            </div>
-            <button type="button" class="g-arrow g-arrow-next" aria-label="Berikutnya"><i class="bi bi-chevron-right"></i></button>
-        </div>
-    </section>
-
-    {{-- ===================== FREELANCER TERLARIS (top 5) ===================== --}}
-    @if($topSellers->isNotEmpty())
-        <section class="mt-5">
-            <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
-                <div>
-                    <span class="g-kicker">Leaderboard</span>
-                    <h2 class="g-section-title">Freelancer terlaris</h2>
+                        </a>
+                    @endforeach
                 </div>
-                <a href="{{ route('leaderboard') }}" class="fw-semibold text-decoration-none small">Lihat leaderboard <i class="bi bi-arrow-right"></i></a>
-            </div>
-            <div class="g-panel">
-                @include('leaderboard._list', ['users' => $topSellers])
             </div>
         </section>
     @endif
 
-    {{-- ===================== KEUNGGULAN ===================== --}}
-    <section class="g-features" id="keunggulan">
-        <div class="g-features-head">
-            <span class="g-kicker">Mengapa Gawean?</span>
-            <h2 class="g-section-title">Keunggulan Gawean</h2>
-            <p>Solusi praktis untuk tugas dan proyekmu, dikerjakan langsung oleh mahasiswa.</p>
+    <section class="fv-sec" id="cara-kerja">
+        <div class="fv-feat-head">
+            <h2 class="fv-h2">Semua beres bersama freelancer</h2>
+            <a href="{{ route('register') }}" class="fv-btn">Gabung sekarang</a>
         </div>
-        <div class="row g-4">
-            <div class="col-12 col-sm-6 col-lg-3">
-                <div class="g-feature">
-                    <span class="g-feature-icon"><i class="bi bi-grid-3x3-gap-fill"></i></span>
-                    <h3>Multi Kategori Kampus</h3>
-                    <p>Akses jasa dari berbagai kategori dan mahasiswa kampus.</p>
-                </div>
-            </div>
-            <div class="col-12 col-sm-6 col-lg-3">
-                <div class="g-feature">
-                    <span class="g-feature-icon"><i class="bi bi-lightning-charge-fill"></i></span>
-                    <h3>Cepat &amp; Tanpa Ribet</h3>
-                    <p>Cari dan pesan jasa dengan cepat, tanpa proses yang berbelit.</p>
-                </div>
-            </div>
-            <div class="col-12 col-sm-6 col-lg-3">
-                <div class="g-feature">
-                    <span class="g-feature-icon"><i class="bi bi-wallet2"></i></span>
-                    <h3>Tarif Mahasiswa</h3>
-                    <p>Harga jasa ramah kantong mahasiswa, dengan dana ditahan sampai pesanan selesai.</p>
-                </div>
-            </div>
-            <div class="col-12 col-sm-6 col-lg-3">
-                <div class="g-feature">
-                    <span class="g-feature-icon"><i class="bi bi-patch-check-fill"></i></span>
-                    <h3>Koneksi Lokal Kampus</h3>
-                    <p>Langsung terhubung dengan freelancer di kampusmu.</p>
-                </div>
-            </div>
+        <div class="fv-feat">
+            <div><i class="bi bi-grid-3x3-gap"></i><p>Pilih jasa dari freelancer mahasiswa di berbagai kampus</p></div>
+            <div><i class="bi bi-shield-check"></i><p>Admin memverifikasi pembayaranmu, dana ditahan di Gawean</p></div>
+            <div><i class="bi bi-lightning-charge"></i><p>Freelancer menerima dan mengirim hasil, kamu cek lalu konfirmasi selesai</p></div>
+            <div><i class="bi bi-chat-square-heart"></i><p>Dana cair setelah kamu konfirmasi selesai, lalu beri ulasan</p></div>
         </div>
     </section>
 
-    {{-- ===================== AJAKAN FREELANCER ===================== --}}
-    <section class="g-cta">
-        <div>
-            <span class="pill">Gabung freelancer kampus</span>
-            <h2>Punya skill desain, coding, atau video? Hasilkan uang saku tambahan di Gawean.</h2>
-            <p>Mulai dari kampusmu sendiri dan terima pesanan langsung dari sesama mahasiswa.</p>
+    <section class="fv-sec">
+        <div class="fv-banner">
+            <div>
+                <h2>Punya skill? Tawarkan jasamu</h2>
+                <ul>
+                    <li><i class="bi bi-check2-circle"></i>Atur harga dan kategori sendiri</li>
+                    <li><i class="bi bi-check2-circle"></i>Terima pesanan langsung dari sesama mahasiswa</li>
+                    <li><i class="bi bi-check2-circle"></i>Bangun reputasi lewat rating dan leaderboard</li>
+                </ul>
+                <a href="{{ route('seller.create') }}" class="fv-btn fv-btn--green">Mulai jadi freelancer</a>
+            </div>
+            <div class="fv-banner-art" aria-hidden="true"><i class="bi bi-mortarboard-fill"></i></div>
         </div>
-        @auth
-            <a href="{{ route('services.create') }}" class="btn btn-accent">Tawarkan Jasa Sekarang <i class="bi bi-arrow-right ms-1"></i></a>
-        @else
-            <button type="button" class="btn btn-accent" data-bs-toggle="modal" data-bs-target="#registerModal">Tawarkan Jasa Sekarang <i class="bi bi-arrow-right ms-1"></i></button>
-        @endauth
     </section>
-@endunless
 
-{{-- ===================== DAFTAR JASA (hanya saat cari / klik kategori / filter harga) ===================== --}}
-@if($isSearching)
-    @php $activeCategory = $categories->firstWhere('id', (int) request('category')); @endphp
-
-    <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mt-4 mb-4">
-        <div>
-            <h1 class="g-page-title">
-                @if(request('q'))
-                    Hasil untuk "{{ request('q') }}"
-                @elseif($activeCategory)
-                    Kategori: {{ $activeCategory->name }}
-                @else
-                    Hasil pencarian
-                @endif
-                <small class="text-muted fw-normal" style="font-size:1.1rem">({{ $services->total() }})</small>
-            </h1>
-            <p class="g-page-sub">Temukan mahasiswa bertalenta untuk kebutuhanmu. Klik kartu untuk melihat detail jasa.</p>
+    <section class="fv-sec" id="katalog">
+        <h2 class="fv-h2" style="margin-bottom:28px">Jasa terbaru</h2>
+        <div class="fv-grid">
+            @forelse($services as $service)
+                <x-service-card :service="$service" />
+            @empty
+                <div class="fv-empty"><h3>Belum ada jasa</h3><p class="fv-mute" style="margin:0">Jasa akan muncul di sini setelah freelancer menambahkannya.</p></div>
+            @endforelse
         </div>
+        <div style="margin-top:40px">{{ $services->links() }}</div>
+    </section>
+</div>
 
-        <form method="GET" class="g-filter">
-            <input type="hidden" name="q" value="{{ request('q') }}">
-            <input type="hidden" name="category" value="{{ request('category') }}">
-            <span class="rp">Rp</span>
-            <input type="number" name="max_price" value="{{ request('max_price') }}" placeholder="Harga maks" aria-label="Harga maksimal">
-            <button class="btn btn-primary btn-sm">Terapkan</button>
-            <a href="{{ route('home') }}" class="reset">Reset</a>
-        </form>
-    </div>
-
-    <div class="row g-4">
-        @forelse($services as $service)
-            @php $f = $service->user; @endphp
-            <div class="col-12 col-md-6 col-lg-4">
-                {{-- Seluruh kartu = link ke detail jasa (stretched-link pada judul).
-                     Nama freelancer adalah link TERPISAH ke profil (z-index di atas), tanpa <a> bersarang. --}}
-                <article class="g-fcard">
-                    <h3 class="ttl"><a href="{{ route('services.show', $service) }}" class="stretched-link">{{ $service->title }}</a></h3>
-
-                    <div class="g-fcard-head">
-                        <x-avatar :user="$f" :size="44" />
-                        <div class="flex-grow-1" style="min-width:0">
-                            <div class="nm">
-                                <a href="{{ route('freelancers.show', $f) }}" class="owner">{{ $f->name }}</a>
-                                <i class="bi bi-patch-check-fill"></i>
-                            </div>
-                            @if($f->campus)
-                                <div class="meta">{{ $f->campus }}</div>
-                            @endif
-                        </div>
-                    </div>
-
-                    <p class="bio">{{ $f->bio ?: \Illuminate\Support\Str::limit(strip_tags($service->description), 110) }}</p>
-
-                    @if(!empty($f->skills))
-                        <div class="g-skill-tags">
-                            @foreach($f->skills as $skill)
-                                <span class="g-skill-tag">{{ $skill }}</span>
-                            @endforeach
-                        </div>
+@else
+{{-- ============================ BERANDA PENGGUNA LOGIN ============================ --}}
+@php
+    $completion = $me->profileCompletion();
+    $firstName = \Illuminate\Support\Str::before($me->name, ' ');
+@endphp
+<section class="fv-welcome">
+    <div class="fv-wrap">
+        <h1>Selamat datang, {{ $firstName }}</h1>
+        <div class="fv-tiles">
+            <div class="fv-tile">
+                <small>CARI JASA</small>
+                <h3>Mau pesan apa hari ini?</h3>
+                <form method="GET" action="{{ route('home') }}" role="search">
+                    <label for="tileQ" class="fv-sr">Cari jasa</label>
+                    <input id="tileQ" type="search" name="q" placeholder="Contoh: desain poster acara">
+                    <button type="submit" aria-label="Cari"><i class="bi bi-arrow-up"></i></button>
+                </form>
+            </div>
+            <div class="fv-tile">
+                <small>PINTASAN</small>
+                <h3>Pesananmu</h3>
+                <p class="fv-mute" style="margin:0 0 14px">Pantau status pembayaran dan pengerjaan.</p>
+                <div style="display:flex;flex-wrap:wrap;gap:8px">
+                    <a href="{{ route('orders.mine') }}" class="fv-btn fv-btn--sm">Pesanan saya</a>
+                    @if($me->is_freelancer)
+                        <a href="{{ route('orders.incoming') }}" class="fv-btn fv-btn--sm fv-btn--line">Pesanan masuk</a>
+                        <a href="{{ route('services.create') }}" class="fv-btn fv-btn--sm fv-btn--line">Tambah jasa</a>
+                    @else
+                        <a href="{{ route('seller.create') }}" class="fv-btn fv-btn--sm fv-btn--line">Jadi freelancer</a>
                     @endif
-
-                    <div class="price">
-                        <small>Mulai dari</small>
-                        <strong>Rp {{ number_format($service->price, 0, ',', '.') }}</strong>
-                    </div>
-
-                    <div class="foot">
-                        <span>
-                            @if($f->rating !== null)
-                                {{ $f->reviews_total }} Ulasan &middot; <strong><i class="bi bi-star-fill g-star"></i> {{ number_format($f->rating, 1) }}</strong>
-                            @else
-                                Belum ada ulasan
-                            @endif
-                        </span>
-                        <span class="go">Lihat Detail <i class="bi bi-arrow-right"></i></span>
-                    </div>
-                </article>
-            </div>
-        @empty
-            <div class="col-12">
-                <div class="g-panel g-empty-state" style="border-style:dashed">
-                    <span class="ico"><i class="bi bi-search"></i></span>
-                    <h5>Belum ada jasa yang cocok.</h5>
-                    <p>Coba ubah filter harga atau reset pencarian untuk melihat semua freelancer mahasiswa.</p>
-                    <a href="{{ route('home') }}" class="btn btn-primary"><i class="bi bi-arrow-counterclockwise me-1"></i> Reset Pencarian</a>
                 </div>
             </div>
-        @endforelse
+            <div class="fv-tile">
+                <small>PROGRES PROFIL</small>
+                <h3>Profil kamu {{ $completion['percent'] }}% lengkap</h3>
+                <div class="fv-meter" role="progressbar" aria-valuenow="{{ $completion['percent'] }}" aria-valuemin="0" aria-valuemax="100"><div style="width:{{ $completion['percent'] }}%"></div></div>
+                @if($completion['percent'] < 100)
+                    <a href="{{ route('profile.edit') }}" class="fv-btn fv-btn--sm fv-btn--line">Lengkapi profil</a>
+                @else
+                    <span class="fv-mute">Semua data profil sudah terisi.</span>
+                @endif
+            </div>
+        </div>
     </div>
+</section>
 
-    <div class="mt-5">{{ $services->links() }}</div>
+<div class="fv-wrap">
+    <section class="fv-sec" id="katalog">
+        <h2 class="fv-h2" style="margin-bottom:8px">Jelajahi jasa</h2>
+        <div class="fv-styles">
+            @foreach($categories as $c)
+                <a href="{{ route('home', ['category' => $c->id]) }}" class="fv-style"><i class="bi {{ $c->icon }}"></i> {{ $c->name }}</a>
+            @endforeach
+        </div>
+        <div class="fv-grid" style="margin-top:24px">
+            @forelse($services as $service)
+                <x-service-card :service="$service" />
+            @empty
+                <div class="fv-empty">
+                    <h3>Belum ada jasa</h3>
+                    <p class="fv-mute" style="margin:0 0 20px">Jasa akan muncul di sini setelah freelancer menambahkannya.</p>
+                    @if($me->is_freelancer)<a href="{{ route('services.create') }}" class="fv-btn">Tambah jasa pertama</a>@endif
+                </div>
+            @endforelse
+        </div>
+        <div style="margin-top:40px">{{ $services->links() }}</div>
+    </section>
+
+    @if($topSellers->isNotEmpty())
+    <section class="fv-sec">
+        <div style="display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:12px">
+            <h2 class="fv-h2">Freelancer terlaris</h2>
+            <a href="{{ route('leaderboard') }}" class="fv-btn fv-btn--sm fv-btn--line">Lihat semua</a>
+        </div>
+        <p class="fv-mute" style="margin:0 0 12px">Berdasarkan jumlah pesanan selesai.</p>
+        @include('leaderboard._list', ['users' => $topSellers])
+    </section>
+    @endif
+</div>
+@endguest
 @endif
 @endsection

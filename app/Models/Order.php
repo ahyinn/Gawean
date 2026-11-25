@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class Order extends Model
 {
@@ -13,6 +14,11 @@ class Order extends Model
     const PAY_HELD = 'held';
     const PAY_DICAIRKAN = 'dicairkan';
     const PAY_REFUNDED = 'refunded';
+
+    // Status pembayaran yang sudah menyentuh uang. Riwayatnya tidak boleh hilang karena penghapusan.
+    const FINANCIAL_STATUSES = [
+        self::PAY_MENUNGGU_VERIFIKASI, self::PAY_HELD, self::PAY_DICAIRKAN, self::PAY_REFUNDED,
+    ];
 
     protected $fillable = [
         'service_id', 'buyer_id', 'price', 'note',
@@ -48,5 +54,20 @@ class Order extends Model
     public function canUploadProof(): bool
     {
         return in_array($this->payment_status, [self::PAY_BELUM_BAYAR, self::PAY_DITOLAK_VERIFIKASI]);
+    }
+
+    public function scopeFinancial($query)
+    {
+        return $query->whereIn('payment_status', self::FINANCIAL_STATUSES);
+    }
+
+    // Hapus file bukti dari disk privat (baru) dan disk publik (data lama)
+    public static function deleteProofFile(?string $path): void
+    {
+        if (! $path) {
+            return;
+        }
+        Storage::disk('local')->delete($path);
+        Storage::disk('public')->delete($path);
     }
 }

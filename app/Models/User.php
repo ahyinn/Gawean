@@ -46,6 +46,15 @@ class User extends Authenticatable
         return $this->hasManyThrough(Order::class, Service::class);
     }
 
+    // Punya pesanan yang sudah menyentuh uang, baik sebagai pembeli maupun sebagai pemilik jasa?
+    public function hasFinancialOrders(): bool
+    {
+        return Order::financial()
+            ->where(fn ($q) => $q->where('buyer_id', $this->id)
+                ->orWhereHas('service', fn ($s) => $s->where('user_id', $this->id)))
+            ->exists();
+    }
+
     // ---------- Ulasan & rating ----------
 
     // Ulasan yang DITERIMA user ini sebagai freelancer
@@ -112,6 +121,29 @@ class User extends Authenticatable
     //  - client boleh menghubungi freelancer mana pun;
     //  - freelancer hanya boleh menghubungi client yang membeli jasanya;
     //  - tidak bisa chat ke diri sendiri.
+    /**
+     * Kelengkapan profil dari data asli: foto, bio, jurusan+kampus, dan (khusus freelancer) keahlian.
+     * Mengembalikan ['percent' => 0..100, 'items' => [['label' => ..., 'done' => bool], ...]].
+     */
+    public function profileCompletion(): array
+    {
+        $items = [
+            ['label' => 'Foto profil', 'done' => (bool) $this->photo],
+            ['label' => 'Bio singkat', 'done' => filled($this->bio)],
+            ['label' => 'Jurusan dan kampus', 'done' => filled($this->campus)],
+        ];
+        if ($this->is_freelancer) {
+            $items[] = ['label' => 'Keahlian', 'done' => ! empty($this->skills)];
+        }
+
+        $done = collect($items)->where('done', true)->count();
+
+        return [
+            'percent' => (int) round($done / count($items) * 100),
+            'items' => $items,
+        ];
+    }
+
     public function canStartChatWith(User $other): bool
     {
         if ($other->id === $this->id) {

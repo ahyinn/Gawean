@@ -1,57 +1,54 @@
 @extends('layouts.app')
-@section('title', 'Jasa Saya')
+@section('title', 'Jasa Saya - Gawean')
 
 @section('content')
-<div class="g-crumbs mb-3">
-    <a href="{{ route('home') }}">Beranda</a>
-    <i class="bi bi-chevron-right small"></i>
-    <span class="cur">Jasa Saya</span>
-</div>
-
-<div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
-    <div>
-        <h1 class="g-page-title">Jasa Saya</h1>
-        <p class="g-page-sub">Kelola jasa yang kamu tawarkan di Gawean.</p>
+<div class="wrap py-8">
+    <div class="crumbs mb-3"><a href="{{ route('home') }}">Beranda</a><i class="bi bi-chevron-right text-xs"></i><span class="cur">Jasa saya</span></div>
+    <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <h1>Jasa saya</h1>
+            <p class="mt-1 text-mute">Kelola jasa yang kamu tawarkan di Gawean.</p>
+        </div>
+        <a href="{{ route('services.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Tambah jasa</a>
     </div>
-    <a href="{{ route('services.create') }}" class="btn btn-accent"><i class="bi bi-plus-lg me-1"></i> Tambah Jasa</a>
-</div>
 
-<div class="g-panel">
-    @if($services->isEmpty())
-        <div class="g-empty-state">
-            <span class="ico"><i class="bi bi-briefcase"></i></span>
-            <h5>Belum ada jasa.</h5>
-            <p>Tambahkan jasa pertamamu supaya klien bisa menemukan dan memesannya.</p>
-            <a href="{{ route('services.create') }}" class="btn btn-primary px-4">Tambah Jasa <i class="bi bi-arrow-right ms-1"></i></a>
-        </div>
-    @else
-        <div class="table-responsive">
-            <table class="table g-panel-table mb-0 align-middle">
-                <thead>
-                    <tr><th>Judul</th><th>Kategori</th><th>Harga</th><th class="text-end">Aksi</th></tr>
-                </thead>
-                <tbody>
-                    @foreach($services as $service)
-                        <tr>
-                            <td style="min-width:200px">
-                                <a href="{{ route('services.show', $service) }}" class="fw-bold text-decoration-none" style="font-family:var(--g-font-head)">{{ $service->title }}</a>
-                            </td>
-                            <td><span class="g-skill-tag">{{ $service->category->name }}</span></td>
-                            <td class="fw-bold text-nowrap" style="font-family:var(--g-font-head)">Rp {{ number_format($service->price, 0, ',', '.') }}</td>
-                            <td class="text-end text-nowrap">
-                                <a href="{{ route('services.edit', $service) }}" class="btn btn-sm btn-outline-primary">Edit</a>
-                                <form method="POST" action="{{ route('services.destroy', $service) }}" class="d-inline"
-                                      onsubmit="return confirm('Hapus jasa ini?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button class="btn btn-sm btn-outline-danger">Hapus</button>
-                                </form>
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    @endif
+    <div class="mt-8">
+        @if($services->isEmpty())
+            <div class="card border-dashed p-12 text-center">
+                <span class="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-g100 text-2xl text-g700"><i class="bi bi-briefcase"></i></span>
+                <h3>Belum ada jasa</h3>
+                <p class="mx-auto mt-1 max-w-md text-mute">Tambahkan jasa pertamamu supaya client bisa menemukan dan memesannya.</p>
+                <a href="{{ route('services.create') }}" class="btn btn-primary mt-5">Tambah jasa</a>
+            </div>
+        @else
+            <ul class="space-y-3">
+                @foreach($services as $service)
+                    <li class="card flex flex-wrap items-center gap-4 p-4">
+                        <div class="h-16 w-24 shrink-0 overflow-hidden rounded-lg bg-g100">
+                            @if($service->image)
+                                <img src="{{ asset('storage/'.$service->image) }}" alt="" class="h-full w-full object-cover">
+                            @else
+                                <div class="grid h-full w-full place-items-center bg-gradient-to-br from-g100 to-g300 text-2xl text-g700"><i class="bi {{ $service->category->icon }}"></i></div>
+                            @endif
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <a href="{{ route('services.show', $service) }}" class="line-2 font-head text-base font-bold hover:text-g700 hover:underline">{{ $service->title }}</a>
+                            <div class="mt-1 flex flex-wrap items-center gap-2 text-sm">
+                                <span class="pill pill-ok">{{ $service->category->name }}</span>
+                                <strong class="font-head text-g800">Rp {{ number_format($service->price, 0, ',', '.') }}</strong>
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <a href="{{ route('services.edit', $service) }}" class="btn btn-outline btn-sm"><i class="bi bi-pencil"></i> Ubah</a>
+                            <form method="POST" action="{{ route('services.destroy', $service) }}" onsubmit="return confirm('Hapus jasa ini?')">
+                                @csrf @method('DELETE')
+                                <button class="btn btn-danger btn-sm"><i class="bi bi-trash"></i> Hapus</button>
+                            </form>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </div>
 </div>
 @endsection

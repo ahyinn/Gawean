@@ -9,6 +9,7 @@ use App\Models\Service;
 use App\Models\User;
 use App\Notifications\GaweanNotification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class AdminController extends Controller
@@ -102,6 +103,17 @@ class AdminController extends Controller
 
     public function destroyUser(User $user)
     {
+        if ($user->hasFinancialOrders()) {
+            return back()->with('error', 'Pengguna ini punya riwayat pembayaran atau pesanan, jadi tidak bisa dihapus.');
+        }
+
+        $user->orders()->whereNotNull('payment_proof')->pluck('payment_proof')
+            ->each(fn ($path) => Order::deleteProofFile($path));
+        $user->services->each->deleteWithFiles();
+        if ($user->photo) {
+            Storage::disk('public')->delete($user->photo);
+        }
+
         $user->delete();
 
         return back()->with('success', 'Pengguna berhasil dihapus.');
@@ -171,7 +183,11 @@ class AdminController extends Controller
 
     public function destroyService(Service $service)
     {
-        $service->delete();
+        if ($service->hasFinancialOrders()) {
+            return back()->with('error', 'Jasa ini sudah punya riwayat pembayaran atau pesanan, jadi tidak bisa dihapus.');
+        }
+
+        $service->deleteWithFiles();
         return back()->with('success', 'Jasa berhasil dihapus.');
     }
 

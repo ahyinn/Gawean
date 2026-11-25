@@ -2,12 +2,14 @@
 
 use App\Http\Controllers\Admin\AdminAuthController;
 use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\FreelancerController;
 use App\Http\Controllers\LeaderboardController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReviewController;
@@ -19,9 +21,15 @@ Route::get('/', [ServiceController::class, 'index'])->name('home');
 
 Route::get('/leaderboard', [LeaderboardController::class, 'index'])->name('leaderboard');
 
+// Ajakan menjadi freelancer: tamu diarahkan ke pendaftaran, pengguna login masuk ke wizard
+Route::get('/jadi-freelancer', [OnboardingController::class, 'sellerCreate'])->name('seller.create');
+
 // Profil publik (data asli dari tabel users)
 Route::get('/freelancer/{user}', [FreelancerController::class, 'show'])->whereNumber('user')->name('freelancers.show');
 Route::get('/klien/{user}', [ClientController::class, 'show'])->whereNumber('user')->name('clients.show');
+
+// Bukti pembayaran privat: dicek di controller (pembeli pemilik pesanan atau admin)
+Route::get('/pesanan/{order}/bukti', [OrderController::class, 'proof'])->whereNumber('order')->name('orders.proof');
 
 // Hanya untuk yang BELUM login
 Route::middleware('guest')->group(function () {
@@ -48,7 +56,17 @@ Route::middleware('auth')->group(function () {
     Route::get('/pesanan-saya', [OrderController::class, 'mine'])->name('orders.mine');
     Route::get('/pesanan-masuk', [OrderController::class, 'incoming'])->name('orders.incoming');
     Route::patch('/pesanan/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');
+    Route::patch('/pesanan/{order}/konfirmasi', [OrderController::class, 'confirmDelivery'])->name('orders.confirmDelivery');
     Route::post('/pesanan/{order}/ulasan', [ReviewController::class, 'store'])->name('reviews.store');
+
+    // Pilih peran setelah daftar & wizard "Jadi Freelancer"
+    Route::get('/mulai', [OnboardingController::class, 'role'])->name('onboarding.role');
+    Route::post('/mulai', [OnboardingController::class, 'storeRole'])->name('onboarding.storeRole');
+    Route::post('/jadi-freelancer', [OnboardingController::class, 'sellerStore'])->name('seller.store');
+
+    // Pengaturan akun
+    Route::get('/pengaturan', [AccountController::class, 'edit'])->name('account.edit');
+    Route::put('/pengaturan/password', [AccountController::class, 'updatePassword'])->name('account.password');
 
     // Profil saya
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');

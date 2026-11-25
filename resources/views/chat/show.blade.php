@@ -1,41 +1,35 @@
 @extends('layouts.app')
-@section('title', 'Chat dengan '.$other->name)
+@section('title', 'Chat dengan '.$other->name.' - Gawean')
 
 @section('content')
-<div class="g-crumbs mb-3">
-    <a href="{{ route('home') }}">Beranda</a>
-    <i class="bi bi-chevron-right small"></i>
-    <a href="{{ route('chat.index') }}">Chat</a>
-    <i class="bi bi-chevron-right small"></i>
-    <span class="cur">{{ $other->name }}</span>
-</div>
+<div class="wrap py-6">
+    <div class="crumbs mb-3"><a href="{{ route('home') }}">Beranda</a><i class="bi bi-chevron-right text-xs"></i><a href="{{ route('chat.index') }}">Chat</a><i class="bi bi-chevron-right text-xs"></i><span class="cur">{{ $other->name }}</span></div>
 
-<div class="g-panel g-form-panel" style="max-width:820px">
-    <div class="g-chat">
-        <div class="g-chat-head">
-            <a href="{{ route('chat.index') }}" class="btn btn-sm btn-outline-primary" aria-label="Kembali ke daftar chat"><i class="bi bi-arrow-left"></i></a>
-            <x-avatar :user="$other" :size="40" />
-            <div style="min-width:0">
+    <div class="card mx-auto flex h-[calc(100vh-15rem)] min-h-[460px] max-w-3xl flex-col overflow-hidden">
+        <div class="flex items-center gap-3 border-b border-line bg-white px-4 py-3">
+            <a href="{{ route('chat.index') }}" class="icon-btn" aria-label="Kembali ke daftar chat"><i class="bi bi-arrow-left text-lg"></i></a>
+            <x-avatar :user="$other" :size="42" />
+            <div class="min-w-0">
                 @if($other->is_freelancer)
-                    <a href="{{ route('freelancers.show', $other) }}" class="fw-bold text-decoration-none" style="font-family:var(--g-font-head)">{{ $other->name }}</a>
+                    <a href="{{ route('freelancers.show', $other) }}" class="block truncate font-head font-bold hover:text-g700 hover:underline">{{ $other->name }}</a>
                 @else
-                    <a href="{{ route('clients.show', $other) }}" class="fw-bold text-decoration-none" style="font-family:var(--g-font-head)">{{ $other->name }}</a>
+                    <a href="{{ route('clients.show', $other) }}" class="block truncate font-head font-bold hover:text-g700 hover:underline">{{ $other->name }}</a>
                 @endif
-                <div class="small text-muted">{{ $other->is_freelancer ? 'Freelancer' : 'Pembeli' }}</div>
+                <div class="text-xs text-mute">{{ $other->is_freelancer ? 'Freelancer' : 'Pembeli' }}</div>
             </div>
         </div>
 
-        <div class="g-chat-body" id="chatBody" aria-live="polite">
-            <div class="g-chat-empty" id="chatEmpty">Belum ada pesan. Sapa {{ $other->name }} duluan!</div>
+        <div id="chatBody" aria-live="polite" class="flex flex-1 flex-col gap-2.5 overflow-y-auto bg-mist/50 p-4">
+            <div id="chatEmpty" class="m-auto text-center text-sm text-mute">Belum ada pesan. Sapa {{ $other->name }} duluan!</div>
         </div>
 
-        <form class="g-chat-form" id="chatForm" method="POST" action="{{ route('chat.send', $conversation) }}">
+        <form id="chatForm" method="POST" action="{{ route('chat.send', $conversation) }}" class="flex items-end gap-2 border-t border-line bg-white p-3">
             @csrf
-            <textarea name="body" id="chatInput" rows="1" maxlength="2000" class="form-control" placeholder="Tulis pesan..." aria-label="Pesan" required></textarea>
-            <button type="submit" class="btn btn-primary" id="chatSend"><i class="bi bi-send-fill"></i><span class="visually-hidden">Kirim</span></button>
+            <textarea name="body" id="chatInput" rows="1" maxlength="2000" class="field max-h-36 min-h-[44px] flex-1 resize-none" placeholder="Tulis pesan..." aria-label="Pesan" required></textarea>
+            <button type="submit" id="chatSend" class="btn btn-primary w-12 shrink-0 px-0"><i class="bi bi-send-fill"></i><span class="sr-only">Kirim</span></button>
         </form>
-        <div class="px-3 pb-2 small text-muted">Enter untuk kirim, Shift+Enter untuk baris baru.</div>
-        <div class="px-3 pb-2 small text-danger" id="chatError" role="alert" hidden></div>
+        <div class="bg-white px-4 pb-2 text-xs text-mute">Enter untuk kirim, Shift+Enter untuk baris baru.</div>
+        <div id="chatError" role="alert" hidden class="bg-white px-4 pb-2 text-xs font-medium text-bad"></div>
     </div>
 </div>
 @endsection
@@ -71,7 +65,7 @@
         if (empty) { empty.remove(); empty = null; }
 
         var el = document.createElement('div');
-        el.className = 'g-msg ' + (m.mine ? 'me' : 'them');
+        el.className = 'msg ' + (m.mine ? 'me' : 'them');
         var text = document.createElement('span');
         text.textContent = m.body;
         var time = document.createElement('span');

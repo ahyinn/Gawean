@@ -1,120 +1,66 @@
 @extends('admin.layout')
-@section('title', 'Pesanan')
+@section('title', 'Semua pesanan')
 
 @section('content')
-<div class="d-flex flex-column gap-3">
+<div class="space-y-4">
     @forelse($orders as $order)
-        <div class="g-panel p-3 p-md-4">
-            <div class="row g-3 align-items-start">
-                <div class="col-md-2">
+        <article class="card p-5">
+            <div class="grid gap-5 lg:grid-cols-[120px_1fr_220px_280px]">
+                <div>
                     @if($order->payment_proof)
-                        <a href="{{ asset('storage/'.$order->payment_proof) }}" target="_blank" class="d-block">
-                            <img src="{{ asset('storage/'.$order->payment_proof) }}" class="img-fluid rounded border" alt="Bukti pembayaran">
+                        <a href="{{ route('orders.proof', $order) }}" target="_blank" class="block overflow-hidden rounded-lg border border-line">
+                            <img src="{{ route('orders.proof', $order) }}" alt="Bukti pembayaran" class="aspect-square w-full object-cover">
                         </a>
-                        <a href="{{ asset('storage/'.$order->payment_proof) }}" target="_blank" class="small text-decoration-none">
-                            <i class="bi bi-zoom-in"></i> Lihat penuh
-                        </a>
+                        <a href="{{ route('orders.proof', $order) }}" target="_blank" class="mt-1 inline-block text-xs font-semibold text-g700 hover:underline">Lihat penuh</a>
                     @else
-                        <div class="g-no-proof">
-                            <i class="bi bi-image"></i>
-                            <span class="small text-muted">Belum ada bukti</span>
-                        </div>
+                        <div class="grid aspect-square place-items-center rounded-lg border border-dashed border-line text-center text-xs text-mute"><span><i class="bi bi-image block text-xl"></i> Belum ada bukti</span></div>
                     @endif
                 </div>
 
-                <div class="col-md-4">
-                    <div class="fw-semibold">{{ $order->service->title }}</div>
-                    <div class="small text-muted mb-1">Freelancer: {{ $order->service->user->name }}</div>
-                    <div class="small text-muted mb-1">Pembeli: {{ $order->buyer->name }}</div>
-                    @if($order->payment_method)
-                        <div class="small text-muted mb-1">Metode: {{ ucfirst(str_replace('_', ' ', $order->payment_method)) }}</div>
-                    @endif
-                    @if($order->note)
-                        <div class="small text-muted fst-italic mt-1">Catatan: {{ $order->note }}</div>
-                    @endif
-                    <div class="fw-semibold mt-2">Rp {{ number_format($order->price, 0, ',', '.') }}</div>
-                    <div class="small text-muted">{{ $order->created_at->format('d M Y, H:i') }}</div>
+                <div class="min-w-0 space-y-1 text-sm">
+                    <div class="font-head text-base font-bold">{{ $order->service->title }}</div>
+                    <div><span class="text-mute">Freelancer:</span> {{ $order->service->user->name }}</div>
+                    <div><span class="text-mute">Pembeli:</span> {{ $order->buyer->name }}</div>
+                    @if($order->payment_method)<div><span class="text-mute">Metode:</span> {{ ucfirst(str_replace('_', ' ', $order->payment_method)) }}</div>@endif
+                    @if($order->note)<div class="break-words"><span class="text-mute">Catatan:</span> {{ $order->note }}</div>@endif
+                    <div class="font-head font-bold text-g800">Rp {{ number_format($order->price, 0, ',', '.') }}</div>
+                    <div class="text-xs text-mute">{{ $order->created_at->format('d M Y, H:i') }}</div>
                 </div>
 
-                <div class="col-md-3">
-                    <div class="mb-2">
-                        <span class="small text-muted d-block mb-1">Status Pembayaran</span>
-                        @switch($order->payment_status)
-                            @case('belum_bayar')
-                                <span class="g-pay-badge g-pay-warn"><i class="bi bi-exclamation-circle-fill"></i> Belum Bayar</span>
-                                @break
-                            @case('menunggu_verifikasi')
-                                <span class="g-pay-badge g-pay-info"><i class="bi bi-hourglass-split"></i> Menunggu Verifikasi</span>
-                                @break
-                            @case('ditolak_verifikasi')
-                                <span class="g-pay-badge g-pay-danger"><i class="bi bi-x-circle-fill"></i> Bukti Ditolak</span>
-                                @break
-                            @case('held')
-                                <span class="g-pay-badge g-pay-primary"><i class="bi bi-shield-lock-fill"></i> Dana Ditahan</span>
-                                @break
-                            @case('dicairkan')
-                                <span class="g-pay-badge g-pay-success"><i class="bi bi-check-circle-fill"></i> Dana Dicairkan</span>
-                                @break
-                            @case('refunded')
-                                <span class="g-pay-badge g-pay-muted"><i class="bi bi-arrow-counterclockwise"></i> Dana Dikembalikan</span>
-                                @break
-                        @endswitch
-                    </div>
-                    <div>
-                        <span class="small text-muted d-block mb-1">Status Pesanan</span>
-                        <span class="g-status-badge g-status-{{ $order->status }}">{{ ucfirst($order->status) }}</span>
-                    </div>
+                <div class="space-y-2 text-sm">
+                    <div><span class="mb-1 block text-xs text-mute">Status pembayaran</span><x-pay-badge :status="$order->payment_status" /></div>
+                    <div><span class="mb-1 block text-xs text-mute">Status pesanan</span><x-order-badge :status="$order->status" /></div>
                 </div>
 
-                <div class="col-md-3">
+                <div class="space-y-2 text-sm">
                     @if($order->payment_status === 'menunggu_verifikasi')
-                        <form method="POST" action="{{ route('admin.payments.verify', $order) }}" class="mb-2">
+                        <form method="POST" action="{{ route('admin.payments.verify', $order) }}" class="space-y-2">
                             @csrf @method('PATCH')
-                            <div class="g-verify-checklist mb-2">
-                                <label class="form-check d-flex align-items-start gap-2">
-                                    <input class="form-check-input mt-1" type="checkbox" required
-                                           onchange="document.getElementById('verifyBtn{{ $order->id }}').disabled = !this.checked">
-                                    <span class="small">Bukti valid &amp; nominal sesuai Rp {{ number_format($order->price, 0, ',', '.') }}</span>
-                                </label>
-                            </div>
-                            <button type="submit" id="verifyBtn{{ $order->id }}" class="btn btn-success btn-sm w-100 mb-2" disabled>
-                                <i class="bi bi-check-circle"></i> Verifikasi &amp; Tahan Dana
-                            </button>
+                            <p class="rounded-lg border border-warn/30 bg-warn-soft p-2 text-xs">Pastikan bukti valid &amp; nominal sesuai <strong>Rp {{ number_format($order->price, 0, ',', '.') }}</strong></p>
+                            <button type="submit" class="btn btn-primary btn-sm btn-block" onclick="return confirm('Verifikasi pembayaran ini dan tahan dana?')"><i class="bi bi-shield-check"></i> Verifikasi &amp; tahan dana</button>
                         </form>
-                        <form method="POST" action="{{ route('admin.payments.reject', $order) }}">
+                        <form method="POST" action="{{ route('admin.payments.reject', $order) }}" class="space-y-2">
                             @csrf @method('PATCH')
-                            <input type="text" name="reason" class="form-control form-control-sm mb-2" placeholder="Alasan penolakan">
-                            <button class="btn btn-outline-danger btn-sm w-100" onclick="return confirm('Tolak bukti pembayaran ini?')">
-                                <i class="bi bi-x-circle"></i> Tolak Bukti
-                            </button>
+                            <input type="text" name="reason" class="field !h-9 text-sm" placeholder="Alasan penolakan">
+                            <button class="btn btn-danger btn-sm btn-block" onclick="return confirm('Tolak bukti pembayaran ini?')"><i class="bi bi-x-circle"></i> Tolak bukti</button>
                         </form>
                     @elseif($order->payment_status === 'belum_bayar')
-                        <p class="small text-muted fst-italic mb-0">Menunggu pembeli membayar.</p>
+                        <p class="text-mute">Menunggu pembeli membayar.</p>
                     @elseif($order->payment_status === 'ditolak_verifikasi')
-                        <p class="small text-muted fst-italic mb-0">Menunggu pembeli upload ulang bukti.</p>
+                        <p class="text-mute">Menunggu pembeli upload ulang bukti.</p>
                     @elseif($order->payment_status === 'held')
-                        <p class="small text-muted fst-italic mb-0"><i class="bi bi-check2"></i> Sudah diverifikasi, menunggu keputusan freelancer.</p>
+                        <p class="text-g800"><i class="bi bi-shield-lock"></i> Sudah diverifikasi, menunggu keputusan freelancer.</p>
                     @elseif($order->payment_status === 'dicairkan')
-                        <p class="small text-success fst-italic mb-0"><i class="bi bi-check2-all"></i> Pesanan selesai, dana sudah cair.</p>
+                        <p class="text-g800"><i class="bi bi-check-circle"></i> Pesanan selesai, dana sudah cair.</p>
                     @elseif($order->payment_status === 'refunded')
-                        <p class="small text-muted fst-italic mb-0"><i class="bi bi-arrow-counterclockwise"></i> Pesanan ditolak freelancer, dana dikembalikan.</p>
+                        <p class="text-mute"><i class="bi bi-arrow-counterclockwise"></i> Pesanan ditolak freelancer, dana dikembalikan.</p>
                     @endif
                 </div>
             </div>
-        </div>
+        </article>
     @empty
-        <div class="g-panel p-5 text-center text-muted">
-            <i class="bi bi-inbox" style="font-size:2.5rem;"></i>
-            <p class="mt-3 mb-0">Belum ada pesanan.</p>
-        </div>
+        <div class="card p-12 text-center text-mute"><i class="bi bi-inbox mb-2 block text-3xl"></i>Belum ada pesanan.</div>
     @endforelse
 </div>
-
-<div class="mt-3">{{ $orders->links() }}</div>
-
-<style>
-    .g-no-proof { aspect-ratio:1; border:1px dashed var(--g-border); border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.4rem; color:var(--g-muted); }
-    .g-no-proof i { font-size:1.5rem; }
-    .g-verify-checklist { background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:.5rem .65rem; }
-</style>
+<div class="mt-6">{{ $orders->links() }}</div>
 @endsection

@@ -9,7 +9,9 @@ use App\Models\Review;
 use App\Models\Service;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Testing\File;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 // Menguji aturan yang tertulis di proposal (alur baru Gawean).
@@ -64,9 +66,49 @@ class GaweanFlowTest extends TestCase
         $this->actingAs($f)->patch(route('orders.updateStatus', $o), ['status' => 'diterima'])->assertRedirect();
         $this->assertSame('diterima', $o->fresh()->status);
 
-        $this->actingAs($f)->patch(route('orders.updateStatus', $o), ['status' => 'selesai'])->assertRedirect();
+        // freelancer TIDAK bisa menyelesaikan sendiri; harus kirim hasil dulu
+        $this->actingAs($f)->patch(route('orders.updateStatus', $o), ['status' => 'selesai'])->assertForbidden();
+        $this->actingAs($f)->patch(route('orders.updateStatus', $o), ['status' => 'dikirim'])->assertRedirect();
+        $this->assertSame('dikirim', $o->fresh()->status);
+        $this->assertSame(Order::PAY_HELD, $o->fresh()->payment_status); // dana masih ditahan
+        $this->actingAs($f)->patch(route('orders.updateStatus', $o), ['status' => 'selesai'])->assertForbidden();
+
+        // hanya pembeli pemilik pesanan yang bisa konfirmasi
+        $lain = $this->client('Lain');
+        $this->actingAs($lain)->patch(route('orders.confirmDelivery', $o), ['action' => 'selesai'])->assertForbidden();
+        $this->actingAs($f)->patch(route('orders.confirmDelivery', $o), ['action' => 'selesai'])->assertForbidden();
+
+        // pembeli minta revisi -> kembali ke diterima, dana tetap ditahan
+        $this->actingAs($c)->patch(route('orders.confirmDelivery', $o), ['action' => 'revisi'])->assertRedirect();
+        $this->assertSame('diterima', $o->fresh()->status);
+        $this->assertSame(Order::PAY_HELD, $o->fresh()->payment_status);
+
+        // kirim ulang -> pembeli konfirmasi selesai -> dana dicairkan
+        $this->actingAs($f)->patch(route('orders.updateStatus', $o), ['status' => 'dikirim'])->assertRedirect();
+        $this->actingAs($c)->patch(route('orders.confirmDelivery', $o), ['action' => 'selesai'])->assertRedirect();
         $this->assertSame('selesai', $o->fresh()->status);
         $this->assertSame(Order::PAY_DICAIRKAN, $o->fresh()->payment_status);
+
+        // setelah selesai tidak bisa dikonfirmasi lagi
+        $this->actingAs($c)->patch(route('orders.confirmDelivery', $o), ['action' => 'selesai'])->assertForbidden();
+    }
+
+    public function test_pembeli_hanya_bisa_konfirmasi_kalau_hasil_sudah_dikirim(): void
+    {
+        $f = $this->freelancer(); $c = $this->client();
+        $o = $this->order($this->service($f), $c, 'diterima');
+
+        $this->actingAs($c)->patch(route('orders.confirmDelivery', $o), ['action' => 'selesai'])->assertForbidden();
+        $this->assertSame('diterima', $o->fresh()->status);
+    }
+
+    public function test_halaman_pesanan_menampilkan_tombol_konfirmasi_saat_hasil_dikirim(): void
+    {
+        $f = $this->freelancer(); $c = $this->client();
+        $this->order($this->service($f), $c, 'dikirim');
+
+        $this->actingAs($c)->get(route('orders.mine'))->assertOk()
+            ->assertSee('Konfirmasi selesai')->assertSee('Minta revisi');
     }
 
     public function test_tolak_pesanan_mengembalikan_dana(): void
@@ -212,5 +254,79 @@ class GaweanFlowTest extends TestCase
         $this->get(route('services.show', $s))->assertOk();
         $this->get(route('freelancers.show', $f))->assertOk();
         $this->get(route('leaderboard'))->assertOk();
+    }
+
+    private function pngFile(): File
+    {
+        // PNG 1x1 valid, tanpa butuh ekstensi GD
+        return \Illuminate\Http\UploadedFile::fake()->createWithContent('bukti.png', base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+        ));
+    }
+
+    public function test_unggah_bukti_disimpan_di_disk_privat(): void
+    {
+        Storage::fake('local'); Storage::fake('public');
+        $f = $this->freelancer(); $c = $this->client();
+        $o = $this->order($this->service($f), $c, 'menunggu', Order::PAY_BELUM_BAYAR);
+
+        $this->actingAs($c)->post(route('orders.confirmPayment', $o), [
+            'payment_method' => 'qris',
+            'proof' => $this->pngFile(),
+        ])->assertRedirect(route('orders.mine'));
+
+        $path = $o->fresh()->payment_proof;
+        $this->assertNotNull($path);
+        Storage::disk('local')->assertExists($path);
+        Storage::disk('public')->assertMissing($path);
+    }
+
+    public function test_bukti_pembayaran_hanya_bisa_dibuka_pembeli_dan_admin(): void
+    {
+        Storage::fake('local'); Storage::fake('public');
+        $f = $this->freelancer(); $c = $this->client(); $lain = $this->client('Lain');
+        $o = $this->order($this->service($f), $c, 'menunggu', Order::PAY_MENUNGGU_VERIFIKASI);
+        $o->update(['payment_proof' => $this->pngFile()->store('payment-proofs', 'local')]);
+
+        $this->get(route('orders.proof', $o))->assertForbidden();                       // tamu
+        $this->actingAs($lain)->get(route('orders.proof', $o))->assertForbidden();      // pembeli lain
+        $this->actingAs($f)->get(route('orders.proof', $o))->assertForbidden();         // freelancer
+        $this->actingAs($c)->get(route('orders.proof', $o))->assertOk();                // pembeli pemilik
+
+        $admin = Admin::create(['name' => 'A', 'email' => 'a@gawean.test', 'password' => 'rahasia123']);
+        $this->app['auth']->guard('web')->logout();
+        $this->actingAs($admin, 'admin')->get(route('orders.proof', $o))->assertOk();   // admin
+    }
+
+    public function test_jasa_dan_pengguna_dengan_riwayat_pembayaran_tidak_bisa_dihapus(): void
+    {
+        $f = $this->freelancer(); $c = $this->client();
+        $s = $this->service($f);
+        $o = $this->order($s, $c); // dana ditahan
+
+        $this->actingAs($f)->delete(route('services.destroy', $s))->assertSessionHas('error');
+        $this->assertDatabaseHas('services', ['id' => $s->id]);
+        $this->assertDatabaseHas('orders', ['id' => $o->id]);
+
+        $admin = Admin::create(['name' => 'A', 'email' => 'a@gawean.test', 'password' => 'rahasia123']);
+        $this->actingAs($admin, 'admin')->delete(route('admin.services.destroy', $s))->assertSessionHas('error');
+        $this->actingAs($admin, 'admin')->delete(route('admin.users.destroy', $f))->assertSessionHas('error');
+        $this->actingAs($admin, 'admin')->delete(route('admin.users.destroy', $c))->assertSessionHas('error');
+
+        $this->assertDatabaseHas('services', ['id' => $s->id]);
+        $this->assertDatabaseHas('users', ['id' => $f->id]);
+        $this->assertDatabaseHas('users', ['id' => $c->id]);
+        $this->assertDatabaseHas('orders', ['id' => $o->id]);
+    }
+
+    public function test_jasa_tanpa_riwayat_pembayaran_bisa_dihapus(): void
+    {
+        Storage::fake('local'); Storage::fake('public');
+        $f = $this->freelancer(); $c = $this->client();
+        $s = $this->service($f);
+        $this->order($s, $c, 'menunggu', Order::PAY_BELUM_BAYAR); // belum dibayar -> tidak dihitung
+
+        $this->actingAs($f)->delete(route('services.destroy', $s))->assertRedirect(route('services.mine'));
+        $this->assertDatabaseMissing('services', ['id' => $s->id]);
     }
 }

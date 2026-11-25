@@ -13,7 +13,7 @@ class ServiceController extends Controller
     // Beranda: navigasi kategori (statis) + hasil pencarian/filter
     public function index(Request $request)
     {
-        $categories = Category::orderBy('name')->get();
+        $categories = Category::withCount('services')->orderBy('name')->get();
 
         $query = Service::with(['user', 'category']);
 
@@ -35,11 +35,17 @@ class ServiceController extends Controller
             $query->where('category_id', $request->category);
         }
 
-        if ($request->filled('max_price')) {
+        if ($request->filled('max_price') && is_numeric($request->max_price)) {
             $query->where('price', '<=', $request->max_price);
         }
 
-        $services = $query->latest()->paginate(12)->withQueryString();
+        match ($request->input('sort')) {
+            'termurah' => $query->orderBy('price')->orderByDesc('id'),
+            'termahal' => $query->orderByDesc('price')->orderByDesc('id'),
+            default => $query->latest(),
+        };
+
+        $services = $query->paginate(12)->withQueryString();
 
         $topSellers = User::topSellers(5);
 
@@ -102,11 +108,11 @@ class ServiceController extends Controller
     {
         abort_unless($service->user_id === auth()->id(), 403);
 
-        if ($service->image) {
-            Storage::disk('public')->delete($service->image);
+        if ($service->hasFinancialOrders()) {
+            return back()->with('error', 'Jasa ini sudah punya riwayat pembayaran atau pesanan, jadi tidak bisa dihapus.');
         }
 
-        $service->delete();
+        $service->deleteWithFiles();
 
         return redirect()->route('services.mine')->with('success', 'Jasa berhasil dihapus.');
     }

@@ -4,161 +4,170 @@
 @section('content')
 @php
     $owner = $service->user;
+    $isOwner = auth()->check() && auth()->id() === $service->user_id;
 
     // Jasa lain di kategori yang sama (data asli)
     $related = \App\Models\Service::with(['user', 'category'])
         ->where('category_id', $service->category_id)
         ->where('id', '!=', $service->id)
         ->latest()->take(3)->get();
+
+    // Ulasan untuk freelancer ini + sebaran bintang (data asli)
+    $reviews = $owner->reviews()->with('reviewer')->latest()->limit(5)->get();
+    $dist = $owner->reviews()->toBase()->selectRaw('rating, count(*) as c')->groupBy('rating')->pluck('c', 'rating');
+    $reviewCount = (int) $owner->reviews_total;
 @endphp
 
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-    <a href="{{ route('home') }}" class="text-decoration-none fw-semibold small"><i class="bi bi-arrow-left"></i> Semua jasa</a>
-    <div class="g-crumbs">
-        <a href="{{ route('home') }}">Beranda</a>
-        <i class="bi bi-chevron-right small"></i>
+<div class="wrap py-8">
+    <div class="crumbs mb-4">
+        <a href="{{ route('home') }}"><i class="bi bi-house-door"></i> Beranda</a>
+        <i class="bi bi-chevron-right text-xs"></i>
         <a href="{{ route('home', ['category' => $service->category_id]) }}">{{ $service->category->name }}</a>
     </div>
-</div>
 
-<div class="row g-4">
-    {{-- Kolom kiri --}}
-    <div class="col-lg-8">
-        <div class="d-flex flex-wrap gap-2 mb-3">
-            <span class="g-skill-tag">{{ $service->category->name }}</span>
-            @if($owner->campus)
-                <span class="small text-muted align-self-center">{{ $owner->campus }}</span>
-            @endif
-        </div>
+    <h1 class="max-w-4xl">{{ $service->title }}</h1>
 
-        <h1 class="g-page-title mb-3">{{ $service->title }}</h1>
-
-        <div class="d-flex align-items-center gap-3 mb-4 flex-wrap">
-            <x-avatar :user="$owner" :size="44" />
-            <div>
-                <a href="{{ route('freelancers.show', $owner) }}" class="fw-bold text-decoration-none" style="font-family:var(--g-font-head)">{{ $owner->name }}</a>
-                <div class="small text-muted">
-                    @if($owner->rating !== null)
-                        <i class="bi bi-star-fill g-star"></i> <strong class="text-dark">{{ number_format($owner->rating, 1) }}</strong> ({{ $owner->reviews_total }} ulasan)
-                    @else
-                        Belum ada ulasan
-                    @endif
-                </div>
+    <div class="card mt-5 flex flex-wrap items-center gap-4 p-4">
+        <x-avatar :user="$owner" :size="52" />
+        <div class="min-w-0 flex-1">
+            <a href="{{ route('freelancers.show', $owner) }}" class="font-head text-lg font-bold hover:text-g700 hover:underline">{{ $owner->name }}</a>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-mute">
+                @if($owner->campus)<span><i class="bi bi-mortarboard"></i> {{ $owner->campus }}</span>@endif
+                @if($owner->rating !== null)
+                    <span><i class="bi bi-star-fill text-star"></i> <strong class="text-ink">{{ number_format($owner->rating, 1) }}</strong> ({{ $reviewCount }} ulasan)</span>
+                @else
+                    <span>Belum ada ulasan</span>
+                @endif
             </div>
         </div>
-
-        @if($service->image)
-            <img src="{{ asset('storage/'.$service->image) }}" class="w-100 mb-4"
-                 style="max-height:440px;object-fit:cover;border-radius:16px;border:1px solid var(--g-border)" alt="{{ $service->title }}">
-        @endif
-
-        <h2 class="h4 mb-3">Tentang jasa ini</h2>
-        <p style="white-space:pre-line;max-width:72ch">{{ $service->description }}</p>
-
-        {{-- Alur pesanan: urutan sebenarnya di Gawean --}}
-        <h2 class="h4 mt-5 mb-3">Alur pengerjaan sederhana</h2>
-        <div class="g-panel g-panel-pad">
-            <div class="g-steps">
-                <div class="g-step">
-                    <div class="no">1</div>
-                    <h6>Pesan &amp; bayar</h6>
-                    <p>Kirim pesanan, pilih metode bayar, lalu unggah bukti transfer.</p>
-                </div>
-                <div class="g-step">
-                    <div class="no">2</div>
-                    <h6>Admin verifikasi</h6>
-                    <p>Admin memeriksa bukti. Dana ditahan Gawean dan pesanan diteruskan.</p>
-                </div>
-                <div class="g-step">
-                    <div class="no">3</div>
-                    <h6>Dikerjakan &amp; selesai</h6>
-                    <p>Freelancer menerima pesanan, mengerjakan, lalu menandainya selesai.</p>
-                </div>
-            </div>
-        </div>
+        <button type="button" data-copy class="btn btn-outline btn-sm"><i class="bi bi-share"></i> <span data-copy-label>Bagikan</span></button>
     </div>
 
-    {{-- Kolom kanan: kotak harga --}}
-    <div class="col-lg-4">
-        <div class="g-price-card d-flex flex-column gap-3">
-            <div class="g-panel g-panel-pad">
-                <div class="small fw-bold text-muted mb-1" style="letter-spacing:.06em;text-transform:uppercase;font-family:var(--g-font-head)">Harga jasa</div>
-                <div class="amount mb-4">Rp {{ number_format($service->price, 0, ',', '.') }}</div>
+    <div class="mt-6 grid gap-8 lg:grid-cols-3">
+        {{-- Kolom kiri --}}
+        <div class="space-y-8 lg:col-span-2">
+            <div class="overflow-hidden rounded-xl border border-line bg-g100">
+                @if($service->image)
+                    <img src="{{ asset('storage/'.$service->image) }}" alt="{{ $service->title }}" class="aspect-[16/10] w-full object-cover">
+                @else
+                    <div class="grid aspect-[16/10] place-items-center bg-gradient-to-br from-g100 via-g200 to-g300 text-g700">
+                        <i class="bi {{ $service->category->icon }} text-8xl opacity-80"></i>
+                    </div>
+                @endif
+            </div>
+
+            <section class="card card-pad">
+                <h2>Tentang jasa ini</h2>
+                <p class="mt-3 max-w-[72ch] whitespace-pre-line text-base leading-7">{{ $service->description }}</p>
+            </section>
+
+            <section class="card card-pad">
+                <h2>Alur pengerjaan</h2>
+                <ol class="mt-5 grid gap-5 sm:grid-cols-3">
+                    <li><span class="mb-2 grid h-9 w-9 place-items-center rounded-full bg-g700 font-bold text-white">1</span><strong class="block">Pesan &amp; bayar</strong><span class="text-sm text-mute">Kirim pesanan, pilih metode bayar, lalu unggah bukti transfer.</span></li>
+                    <li><span class="mb-2 grid h-9 w-9 place-items-center rounded-full bg-g700 font-bold text-white">2</span><strong class="block">Admin verifikasi</strong><span class="text-sm text-mute">Admin memeriksa bukti. Dana ditahan Gawean dan pesanan diteruskan.</span></li>
+                    <li><span class="mb-2 grid h-9 w-9 place-items-center rounded-full bg-g700 font-bold text-white">3</span><strong class="block">Dikerjakan &amp; selesai</strong><span class="text-sm text-mute">Freelancer menerima, mengerjakan, lalu menandainya selesai.</span></li>
+                </ol>
+            </section>
+
+            <section class="card card-pad" id="ulasan">
+                <div class="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                        <h2>Ulasan untuk {{ \Illuminate\Support\Str::before($owner->name, ' ') }}</h2>
+                        <p class="text-sm text-mute">Dari pembeli yang pesanannya sudah selesai.</p>
+                    </div>
+                    @if($owner->rating !== null)
+                        <div class="text-right"><span class="font-head text-3xl font-bold">{{ number_format($owner->rating, 1) }}</span><span class="text-mute"> / 5</span><div class="text-sm text-mute">{{ $reviewCount }} ulasan</div></div>
+                    @endif
+                </div>
+
+                @if($reviews->isEmpty())
+                    <p class="mt-6 rounded-xl bg-mist p-6 text-center text-mute">Belum ada ulasan untuk freelancer ini.</p>
+                @else
+                    <div class="mt-5 space-y-2 rounded-xl bg-mist/70 p-4">
+                        @foreach([5,4,3,2,1] as $star)
+                            @php $n = (int) ($dist[$star] ?? 0); $pct = $reviewCount ? round($n / $reviewCount * 100) : 0; @endphp
+                            <div class="flex items-center gap-3 text-sm">
+                                <span class="w-14 shrink-0 text-mute">{{ $star }} bintang</span>
+                                <div class="h-2 flex-1 overflow-hidden rounded-full bg-white ring-1 ring-line"><div class="h-full rounded-full bg-star" style="width:{{ $pct }}%"></div></div>
+                                <span class="w-8 shrink-0 text-right text-mute">{{ $n }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                    <ul class="mt-6 divide-y divide-line/70">
+                        @foreach($reviews as $review)
+                            <li class="py-5 first:pt-0">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="flex items-center gap-3">
+                                        <x-avatar :user="$review->reviewer" :size="40" />
+                                        <div>
+                                            <div class="font-semibold">{{ $review->reviewer->name }}</div>
+                                            <x-stars :value="$review->rating" />
+                                        </div>
+                                    </div>
+                                    <span class="whitespace-nowrap text-xs text-mute">{{ \App\Support\Waktu::relatif($review->created_at) }}</span>
+                                </div>
+                                @if($review->comment)
+                                    <p class="mt-3 whitespace-pre-line break-words text-[15px] leading-6">{{ $review->comment }}</p>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                    @if($reviewCount > $reviews->count())
+                        <a href="{{ route('freelancers.show', $owner) }}#ulasan" class="btn btn-outline btn-block mt-2">Lihat semua {{ $reviewCount }} ulasan</a>
+                    @endif
+                @endif
+            </section>
+        </div>
+
+        {{-- Kolom kanan --}}
+        <aside class="space-y-4 lg:sticky lg:top-36 lg:self-start">
+            <div class="card card-pad">
+                <p class="text-sm text-mute">Harga jasa</p>
+                <p class="font-head text-4xl font-extrabold text-g800">Rp {{ number_format($service->price, 0, ',', '.') }}</p>
 
                 @auth
-                    @if(auth()->id() === $service->user_id)
-                        <div class="alert alert-secondary small mb-0">Ini jasa milik kamu sendiri.</div>
+                    @if($isOwner)
+                        <div class="mt-5 rounded-lg bg-mist p-3 text-sm text-mute">Ini jasa milik kamu sendiri.</div>
+                        <a href="{{ route('services.edit', $service) }}" class="btn btn-outline btn-block mt-3"><i class="bi bi-pencil"></i> Ubah jasa</a>
                     @else
-                        <form method="POST" action="{{ route('orders.store', $service) }}">
+                        <form method="POST" action="{{ route('orders.store', $service) }}" class="mt-5 space-y-4">
                             @csrf
-                            <div class="mb-3">
-                                <label class="form-label">Catatan untuk freelancer <span class="text-muted fw-normal">(opsional)</span></label>
-                                <textarea name="note" rows="3" class="form-control @error('note') is-invalid @enderror"
+                            <div>
+                                <label for="note" class="label">Catatan untuk freelancer <span class="font-normal text-mute">(opsional)</span></label>
+                                <textarea id="note" name="note" rows="3" class="field @error('note') is-invalid @enderror"
                                           placeholder="Contoh: butuh selesai sebelum tanggal 30">{{ old('note') }}</textarea>
-                                @error('note')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                @error('note')<div class="err">{{ $message }}</div>@enderror
                             </div>
-                            <button class="btn btn-primary w-100 py-2">Pesan Jasa <i class="bi bi-arrow-right ms-1"></i></button>
+                            <button class="btn btn-primary btn-block"><i class="bi bi-bag-plus"></i> Pesan jasa</button>
                         </form>
+                        <div class="mt-3"><x-chat-button :target="$owner" label="Chat freelancer" class="btn btn-outline btn-block" /></div>
                     @endif
                 @else
-                    <button type="button" class="btn btn-primary w-100 py-2" data-bs-toggle="modal" data-bs-target="#loginModal">Masuk untuk Pesan <i class="bi bi-arrow-right ms-1"></i></button>
-                    <p class="small text-muted text-center mt-3 mb-0">
-                        Belum punya akun?
-                        <a href="#" class="g-link-u" data-bs-toggle="modal" data-bs-target="#registerModal">Daftar akun baru</a>
-                    </p>
+                    <a href="{{ route('login') }}" class="btn btn-primary btn-block mt-5">Masuk untuk memesan</a>
+                    <p class="mt-3 text-center text-sm text-mute">Belum punya akun? <a href="{{ route('register') }}" class="font-semibold text-g700 underline">Daftar</a></p>
                 @endauth
             </div>
 
-            @if(auth()->guest() || auth()->id() !== $service->user_id)
-                <div class="g-panel g-panel-pad">
-                    <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
-                        <div class="small"><strong>Ada yang mau ditanyakan?</strong><br><span class="text-muted">Chat dulu dengan {{ $owner->name }}.</span></div>
-                        <x-chat-button :target="$owner" label="Chat" />
-                    </div>
-                </div>
-            @endif
-
-            <div class="g-panel g-panel-pad">
-                <ul class="g-side-list">
-                    <li><i class="bi bi-shield-check"></i> <span>Bukti pembayaran diverifikasi admin Gawean sebelum pesanan diteruskan.</span></li>
-                    <li><i class="bi bi-lock"></i> <span>Dana ditahan sampai pesanan selesai.</span></li>
+            <div class="card card-pad">
+                <ul class="space-y-3 text-sm">
+                    <li class="flex gap-3"><i class="bi bi-shield-check mt-0.5 text-lg text-g600"></i><span>Bukti pembayaran diverifikasi admin Gawean sebelum pesanan diteruskan.</span></li>
+                    <li class="flex gap-3"><i class="bi bi-lock mt-0.5 text-lg text-g600"></i><span>Dana ditahan sampai pesanan selesai.</span></li>
                 </ul>
             </div>
-        </div>
+        </aside>
     </div>
-</div>
 
-{{-- Jasa lain di kategori yang sama --}}
-@if($related->isNotEmpty())
-    <section class="mt-5 pt-3">
-        <div class="d-flex justify-content-between align-items-end mb-3">
-            <div>
-                <span class="g-kicker">Jasa Terkait</span>
-                <h2 class="g-section-title" style="font-size:1.6rem">Layanan lain di {{ $service->category->name }}</h2>
+    @if($related->isNotEmpty())
+        <section class="mt-16">
+            <div class="mb-5 flex items-end justify-between">
+                <h2 class="section-title">Jasa lain di {{ $service->category->name }}</h2>
+                <a href="{{ route('home', ['category' => $service->category_id]) }}" class="text-sm font-semibold text-g700 hover:underline">Lihat semua</a>
             </div>
-            <a href="{{ route('home', ['category' => $service->category_id]) }}" class="fw-semibold text-decoration-none small">Lihat semua <i class="bi bi-arrow-right"></i></a>
-        </div>
-        <div class="row g-4">
-            @foreach($related as $r)
-                <div class="col-12 col-md-6 col-lg-4">
-                    <a href="{{ route('services.show', $r) }}" class="g-svc-card">
-                        <div class="img">
-                            @if($r->image)
-                                <img src="{{ asset('storage/'.$r->image) }}" alt="{{ $r->title }}">
-                            @else
-                                <i class="bi {{ $r->category->icon }}"></i>
-                            @endif
-                        </div>
-                        <div class="bd">
-                            <span class="tg">{{ $r->category->name }}</span>
-                            <div class="tt">{{ $r->title }}</div>
-                            <div class="by">oleh {{ $r->user->name }}</div>
-                            <div class="pr">Rp {{ number_format($r->price, 0, ',', '.') }}</div>
-                        </div>
-                    </a>
-                </div>
-            @endforeach
-        </div>
-    </section>
-@endif
+            <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                @foreach($related as $r)<x-service-card :service="$r" />@endforeach
+            </div>
+        </section>
+    @endif
+</div>
 @endsection

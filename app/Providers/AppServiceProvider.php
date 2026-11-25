@@ -22,7 +22,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Paginator::useBootstrapFive(); // BARU
+        Paginator::defaultView('vendor.pagination.gawean');
 
         // Nama hari/bulan dan "x menit yang lalu" dalam bahasa Indonesia
         Carbon::setLocale('id');
@@ -33,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
 
             $view->with('navUnreadNotifications', $user ? $user->unreadNotifications()->count() : 0);
             $view->with('navUnreadMessages', $user ? $user->unreadMessagesCount() : 0);
+            $view->with('navCategories', \App\Models\Category::orderBy('name')->get());
         });
     }
 }

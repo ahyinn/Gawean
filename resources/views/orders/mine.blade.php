@@ -1,148 +1,167 @@
 @extends('layouts.app')
-@section('title', 'Pesanan Saya')
+@section('title', 'Pesanan Saya - Gawean')
 
 @section('content')
-<div class="g-crumbs mb-3">
-    <a href="{{ route('home') }}">Beranda</a>
-    <i class="bi bi-chevron-right small"></i>
-    <span class="cur">Pesanan Saya</span>
-</div>
+@php
+    // Kelompok untuk tab filter (dihitung dari data asli)
+    $group = function ($o) {
+        if ($o->status === 'selesai') return 'selesai';
+        if ($o->status === 'ditolak') return 'ditolak';
+        if (in_array($o->payment_status, ['belum_bayar', 'menunggu_verifikasi', 'ditolak_verifikasi'])) return 'bayar';
+        return 'berjalan';
+    };
+    $counts = ['semua' => $orders->count(), 'bayar' => 0, 'berjalan' => 0, 'selesai' => 0, 'ditolak' => 0];
+    foreach ($orders as $o) { $counts[$group($o)]++; }
+@endphp
 
-<div class="mb-4">
-    <h1 class="g-page-title">Pesanan Saya</h1>
-    <p class="g-page-sub">Pantau status pembayaran dan progres pengerjaan semua pesananmu di satu tempat.</p>
-</div>
+<div class="wrap py-8">
+    <div class="crumbs mb-3"><a href="{{ route('home') }}">Beranda</a><i class="bi bi-chevron-right text-xs"></i><span class="cur">Pesanan saya</span></div>
+    <h1>Pesanan saya</h1>
+    <p class="mt-1 text-mute">Pantau status pembayaran dan progres pengerjaan semua pesananmu di satu tempat.</p>
 
-<style>
-    .g-rate { display:inline-flex; flex-direction:row-reverse; gap:.15rem; font-size:1.6rem; }
-    .g-rate input { position:absolute; opacity:0; pointer-events:none; }
-    .g-rate label { cursor:pointer; color:#d1d5db; line-height:1; }
-    .g-rate input:checked ~ label, .g-rate label:hover, .g-rate label:hover ~ label { color:var(--g-yellow); -webkit-text-stroke:.6px var(--g-ink); }
-    .g-rate input:focus-visible + label { outline:2px solid var(--g-ink); outline-offset:2px; }
-</style>
-
-<div class="g-panel">
     @if($orders->isEmpty())
-        <div class="g-empty-state">
-            <span class="ico"><i class="bi bi-bag-check"></i></span>
-            <h5>Belum ada pesanan. Yuk cari jasa dulu!</h5>
-            <p>Temukan freelancer mahasiswa berbakat untuk proyek, tugas, dan kebutuhan brandingmu.</p>
-            <a href="{{ route('home') }}" class="btn btn-primary px-4">Cari Jasa <i class="bi bi-arrow-right ms-1"></i></a>
+        <div class="card mt-8 border-dashed p-12 text-center">
+            <span class="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-g100 text-2xl text-g700"><i class="bi bi-bag-check"></i></span>
+            <h3>Belum ada pesanan</h3>
+            <p class="mx-auto mt-1 max-w-md text-mute">Temukan freelancer mahasiswa berbakat untuk proyek, tugas, dan kebutuhan brandingmu.</p>
+            <a href="{{ route('home') }}" class="btn btn-primary mt-5">Cari jasa</a>
         </div>
     @else
-        <div class="table-responsive">
-            <table class="table g-panel-table mb-0 align-middle">
-                <thead>
-                    <tr>
-                        <th>Jasa</th>
-                        <th>Freelancer</th>
-                        <th>Harga</th>
-                        <th>Pembayaran</th>
-                        <th>Status</th>
-                        <th>Tanggal</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($orders as $order)
-                        <tr>
-                            <td style="min-width:200px">
-                                <a href="{{ route('services.show', $order->service) }}" class="fw-bold text-decoration-none" style="font-family:var(--g-font-head)">
-                                    {{ $order->service->title }}
-                                </a>
-                            </td>
-                            <td>
-                                <div class="d-flex align-items-center gap-2">
-                                    <x-avatar :user="$order->service->user" :size="30" />
-                                    <a href="{{ route('freelancers.show', $order->service->user) }}" class="fw-semibold text-decoration-none">{{ $order->service->user->name }}</a>
+        <div class="mt-6 flex gap-2 overflow-x-auto pb-1" style="scrollbar-width:none" id="orderFilters">
+            @foreach(['semua' => 'Semua', 'bayar' => 'Menunggu pembayaran', 'berjalan' => 'Sedang berjalan', 'selesai' => 'Selesai', 'ditolak' => 'Ditolak'] as $key => $label)
+                <button type="button" data-filter="{{ $key }}" class="chip {{ $key === 'semua' ? 'chip-active' : '' }}">{{ $label }} ({{ $counts[$key] }})</button>
+            @endforeach
+        </div>
+
+        <ul class="mt-6 space-y-5" id="orderList">
+            @foreach($orders as $order)
+                @php $svc = $order->service; $freelancer = $svc->user; @endphp
+                <li data-group="{{ $group($order) }}" class="card overflow-hidden">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-mist/60 px-5 py-3 text-sm">
+                        <span class="text-mute">Pesanan #{{ $order->id }} &middot; {{ $order->created_at->translatedFormat('d M Y, H:i') }}</span>
+                        <span class="flex flex-wrap gap-2"><x-order-badge :status="$order->status" /><x-pay-badge :status="$order->payment_status" /></span>
+                    </div>
+
+                    <div class="flex flex-col gap-4 p-5 sm:flex-row">
+                        <div class="h-24 w-full shrink-0 overflow-hidden rounded-lg bg-g100 sm:w-36">
+                            @if($svc->image)
+                                <img src="{{ asset('storage/'.$svc->image) }}" alt="" class="h-full w-full object-cover">
+                            @else
+                                <div class="grid h-full w-full place-items-center bg-gradient-to-br from-g100 to-g300 text-3xl text-g700"><i class="bi {{ $svc->category->icon }}"></i></div>
+                            @endif
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="mb-1 flex items-center gap-2">
+                                <x-avatar :user="$freelancer" :size="24" />
+                                <a href="{{ route('freelancers.show', $freelancer) }}" class="text-sm font-semibold hover:text-g700 hover:underline">{{ $freelancer->name }}</a>
+                            </div>
+                            <a href="{{ route('services.show', $svc) }}" class="font-head text-lg font-bold hover:text-g700 hover:underline">{{ $svc->title }}</a>
+                            @if($order->note)<p class="mt-1 break-words text-sm text-mute">Catatan: {{ $order->note }}</p>@endif
+                            <p class="mt-2 text-sm text-mute">Total bayar <strong class="ml-1 font-head text-lg text-g800">Rp {{ number_format($order->price, 0, ',', '.') }}</strong></p>
+                        </div>
+                        <div class="flex shrink-0 flex-row flex-wrap items-start gap-2 sm:flex-col sm:items-end">
+                            @if($order->canUploadProof())
+                                <a href="{{ route('orders.pay', $order) }}" class="btn btn-primary btn-sm">{{ $order->payment_status === 'ditolak_verifikasi' ? 'Upload ulang bukti' : 'Bayar sekarang' }}</a>
+                            @endif
+                            <x-chat-button :target="$freelancer" class="btn btn-outline btn-sm" />
+                        </div>
+                    </div>
+
+                    @if($order->payment_status === 'menunggu_verifikasi')
+                        <div class="flex items-center gap-2 border-t border-line bg-mist/60 px-5 py-3 text-sm text-mute"><i class="bi bi-hourglass-split"></i> Bukti transfer sedang diperiksa admin Gawean.</div>
+                    @elseif($order->payment_status === 'ditolak_verifikasi')
+                        <div class="border-t border-bad/20 bg-bad-soft px-5 py-3 text-sm text-bad"><i class="bi bi-x-circle-fill"></i> Bukti ditolak{{ $order->verification_note ? ': '.$order->verification_note : '.' }}</div>
+                    @elseif($order->payment_status === 'held')
+                        <div class="flex items-center gap-2 border-t border-line bg-g100 px-5 py-3 text-sm text-g800"><i class="bi bi-shield-lock-fill"></i> Dana ditahan Gawean sampai kamu mengonfirmasi pesanan selesai.</div>
+                    @endif
+
+                    @if($order->status === 'dikirim' && $order->isHeld())
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-g100 px-5 py-4">
+                            <p class="min-w-0 flex-1 text-sm text-g800"><i class="bi bi-box-seam"></i> <strong>Freelancer sudah mengirim hasil.</strong> Periksa dulu, lalu konfirmasi selesai agar dana diteruskan, atau minta revisi.</p>
+                            <div class="flex gap-2">
+                                <form method="POST" action="{{ route('orders.confirmDelivery', $order) }}" onsubmit="return confirm('Konfirmasi pesanan selesai? Dana akan diteruskan ke freelancer.')">
+                                    @csrf @method('PATCH')
+                                    <input type="hidden" name="action" value="selesai">
+                                    <button class="btn btn-primary btn-sm"><i class="bi bi-check2-all"></i> Konfirmasi selesai</button>
+                                </form>
+                                <form method="POST" action="{{ route('orders.confirmDelivery', $order) }}">
+                                    @csrf @method('PATCH')
+                                    <input type="hidden" name="action" value="revisi">
+                                    <button class="btn btn-outline btn-sm"><i class="bi bi-arrow-repeat"></i> Minta revisi</button>
+                                </form>
+                            </div>
+                        </div>
+                    @endif
+
+                    @if($order->status === 'selesai')
+                        <div class="border-t border-line px-5 py-4">
+                            @if($order->review)
+                                <div class="flex flex-wrap items-center gap-3 text-sm">
+                                    <span class="font-semibold">Ulasanmu</span>
+                                    <x-stars :value="$order->review->rating" size="text-base" />
+                                    @if($order->review->comment)<span class="min-w-0 break-words text-mute">&ldquo;{{ \Illuminate\Support\Str::limit($order->review->comment, 140) }}&rdquo;</span>@endif
                                 </div>
-                            </td>
-                            <td class="fw-bold text-nowrap" style="font-family:var(--g-font-head)">Rp {{ number_format($order->price, 0, ',', '.') }}</td>
-                            <td>
-                                @switch($order->payment_status)
-                                    @case('belum_bayar')
-                                        <span class="g-pay-badge g-pay-warn"><i class="bi bi-exclamation-circle-fill"></i> Belum Bayar</span>
-                                        @break
-                                    @case('menunggu_verifikasi')
-                                        <span class="g-pay-badge g-pay-info"><i class="bi bi-hourglass-split"></i> Menunggu Verifikasi</span>
-                                        @break
-                                    @case('ditolak_verifikasi')
-                                        <span class="g-pay-badge g-pay-danger"><i class="bi bi-x-circle-fill"></i> Bukti Ditolak</span>
-                                        @break
-                                    @case('held')
-                                        <span class="g-pay-badge g-pay-primary"><i class="bi bi-shield-lock-fill"></i> Dana Ditahan</span>
-                                        @break
-                                    @case('dicairkan')
-                                        <span class="g-pay-badge g-pay-success"><i class="bi bi-check-circle-fill"></i> Dana Dicairkan</span>
-                                        @break
-                                    @case('refunded')
-                                        <span class="g-pay-badge g-pay-muted"><i class="bi bi-arrow-counterclockwise"></i> Dana Dikembalikan</span>
-                                        @break
-                                @endswitch
-                            </td>
-                            <td>
-                                @if($order->status === 'menunggu')
-                                    <span class="g-status-badge g-status-menunggu"><i class="bi bi-hourglass-split"></i> Menunggu Konfirmasi</span>
-                                @elseif($order->status === 'diterima')
-                                    <span class="g-status-badge g-status-diterima"><i class="bi bi-check2-circle"></i> Diterima</span>
-                                @elseif($order->status === 'selesai')
-                                    <span class="g-status-badge g-status-selesai"><i class="bi bi-check2-all"></i> Selesai</span>
-                                @else
-                                    <span class="g-status-badge g-status-ditolak"><i class="bi bi-x-circle"></i> Ditolak</span>
-                                @endif
-                            </td>
-                            <td class="small text-muted text-nowrap">{{ $order->created_at->format('d M Y') }}</td>
-                            <td class="text-end">
-                                <div class="d-flex gap-2 justify-content-end flex-wrap">
-                                    <x-chat-button :target="$order->service->user" class="btn btn-sm btn-outline-primary text-nowrap" />
-                                    @if($order->status === 'selesai')
-                                        @if($order->review)
-                                            <span class="small text-nowrap align-self-center" title="Ulasanmu" aria-label="Rating {{ $order->review->rating }} dari 5">
-                                                @for($i = 1; $i <= 5; $i++)
-                                                    <i class="bi {{ $i <= $order->review->rating ? 'bi-star-fill g-star' : 'bi-star' }}"></i>
-                                                @endfor
-                                            </span>
-                                        @else
-                                            <button type="button" class="btn btn-sm btn-accent text-nowrap" data-bs-toggle="collapse" data-bs-target="#review-{{ $order->id }}" aria-expanded="{{ $errors->has('rating') && old('order') == $order->id ? 'true' : 'false' }}">
-                                                <i class="bi bi-star me-1"></i> Beri Ulasan
-                                            </button>
-                                        @endif
-                                    @endif
-                                    @if($order->canUploadProof())
-                                        <a href="{{ route('orders.pay', $order) }}" class="btn btn-sm btn-primary text-nowrap">
-                                            {{ $order->payment_status === 'ditolak_verifikasi' ? 'Upload Ulang' : 'Bayar Sekarang' }}
-                                        </a>
-                                    @endif
-                                </div>
-                            </td>
-                        </tr>
-                        @if($order->status === 'selesai' && ! $order->review)
-                            <tr class="collapse {{ $errors->has('rating') && old('order') == $order->id ? 'show' : '' }}" id="review-{{ $order->id }}">
-                                <td colspan="7">
-                                    <form method="POST" action="{{ route('reviews.store', $order) }}" class="g-review-form py-2">
+                            @else
+                                <details @if($errors->has('rating') && old('order') == $order->id) open @endif class="group">
+                                    <summary class="btn btn-primary btn-sm cursor-pointer list-none"><i class="bi bi-star"></i> Beri Ulasan</summary>
+                                    <form method="POST" action="{{ route('reviews.store', $order) }}" class="mt-4 max-w-xl space-y-3">
                                         @csrf
                                         <input type="hidden" name="order" value="{{ $order->id }}">
-                                        <div class="fw-semibold mb-2">Bagaimana hasil kerja {{ $order->service->user->name }}?</div>
-                                        <div class="g-rate mb-2">
+                                        <div class="font-semibold">Bagaimana hasil kerja {{ $freelancer->name }}?</div>
+                                        <div class="rate">
                                             @for($i = 5; $i >= 1; $i--)
-                                                <input type="radio" name="rating" id="rate-{{ $order->id }}-{{ $i }}" value="{{ $i }}" {{ old('order') == $order->id && old('rating') == $i ? 'checked' : '' }}>
+                                                <input type="radio" name="rating" id="rate-{{ $order->id }}-{{ $i }}" value="{{ $i }}" @checked(old('order') == $order->id && old('rating') == $i)>
                                                 <label for="rate-{{ $order->id }}-{{ $i }}" title="{{ $i }} bintang"><i class="bi bi-star-fill"></i></label>
                                             @endfor
                                         </div>
                                         @if(old('order') == $order->id)
-                                            @error('rating')<div class="text-danger small mb-2">{{ $message }}</div>@enderror
-                                            @error('comment')<div class="text-danger small mb-2">{{ $message }}</div>@enderror
+                                            @error('rating')<div class="err">{{ $message }}</div>@enderror
+                                            @error('comment')<div class="err">{{ $message }}</div>@enderror
                                         @endif
-                                        <textarea name="comment" rows="2" maxlength="1000" class="form-control mb-2" placeholder="Tulis ulasan (opsional)">{{ old('order') == $order->id ? old('comment') : '' }}</textarea>
-                                        <button class="btn btn-sm btn-primary">Kirim Ulasan</button>
+                                        <textarea name="comment" rows="3" maxlength="1000" class="field" placeholder="Tulis ulasan (opsional)">{{ old('order') == $order->id ? old('comment') : '' }}</textarea>
+                                        <button class="btn btn-primary btn-sm">Kirim Ulasan</button>
                                     </form>
-                                </td>
-                            </tr>
-                        @endif
-                    @endforeach
-                </tbody>
-            </table>
+                                </details>
+                            @endif
+                        </div>
+                    @endif
+                </li>
+            @endforeach
+        </ul>
+
+        <div id="orderEmpty" hidden class="card mt-6 border-dashed p-10 text-center text-mute">Tidak ada pesanan di kelompok ini.</div>
+
+        <div class="mt-10 flex items-start gap-4 rounded-2xl bg-g100 p-6">
+            <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-g700 text-xl text-white"><i class="bi bi-shield-check"></i></span>
+            <div>
+                <h3>Bagaimana dana kamu dilindungi?</h3>
+                <p class="mt-1 text-g800">Setelah bukti transfer diverifikasi admin, dana ditahan Gawean. Dana baru dicairkan ke freelancer setelah kamu memeriksa hasil dan mengonfirmasi pesanan selesai. Jika freelancer menolak pesanan, dana dikembalikan.</p>
+            </div>
         </div>
     @endif
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    var bar = document.getElementById('orderFilters');
+    if (!bar) return;
+    var items = document.querySelectorAll('#orderList [data-group]');
+    var empty = document.getElementById('orderEmpty');
+    bar.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-filter]');
+        if (!btn) return;
+        var f = btn.getAttribute('data-filter');
+        bar.querySelectorAll('[data-filter]').forEach(function (b) { b.classList.toggle('chip-active', b === btn); });
+        var shown = 0;
+        items.forEach(function (li) {
+            var on = f === 'semua' || li.getAttribute('data-group') === f;
+            li.hidden = !on;
+            if (on) shown++;
+        });
+        empty.hidden = shown > 0;
+    });
+})();
+</script>
+@endpush

@@ -28,6 +28,14 @@ Status pesanan: `menunggu -> diterima | ditolak -> selesai` (tanpa status revisi
 | Panel admin | Dashboard (jumlah pengguna, freelancer, jasa, pesanan, pembayaran menunggu verifikasi, 5 pesanan terbaru); antrean verifikasi pembayaran; CRUD kategori; moderasi (hapus pengguna, lihat/hapus jasa, pantau pesanan) |
 | Leaderboard | 10 freelancer dengan pesanan selesai terbanyak, rating rata-rata sebagai pembeda bila jumlah sama |
 
+### Tampilan, pendaftaran, dan pengaturan akun (redesain)
+- Tampilan memakai desain baru (hasil Stitch + referensi marketplace freelance) dengan palet *Fresh Greens*. Tanpa Bootstrap; CSS dikompilasi ke `public/css/gawean.css` dan JS ringan ada di `public/js/gawean.js`.
+- Header satu baris (logo, pencarian, chat, notifikasi, pesanan, avatar) + bilah kategori dari tabel `categories`. Tidak ada baris tautan teks terpisah di atas.
+- Setelah **daftar**, pengguna memilih peran di layar `/mulai` (client, freelancer, atau keduanya). Pengguna lama tidak terpengaruh. Layar ini hanya **menambah** peran, tidak pernah mencopot.
+- **Jadi freelancer** (`/jadi-freelancer`): wizard 3 langkah (foto & nama, tentang kamu, keahlian), lalu diarahkan menambah jasa pertama.
+- **Pengaturan akun** (`/pengaturan`): ringkasan akun, peran, dan ganti password.
+- Beranda menampilkan jasa terbaru dengan sidebar kategori dan jumlah jasa. Pencarian mendukung urutan harga (`?sort=termurah|termahal`).
+
 ## Pengembangan lanjutan (belum diimplementasikan)
 
 Fitur berikut **tidak ada** di alur saat ini dan tidak dijanjikan sebagai bagian rilis ini:
@@ -89,6 +97,17 @@ FIREBASE_APP_ID=
 
 Keterbatasan: aplikasi belum memakai Firebase Authentication, sehingga Rules hanya membatasi bentuk data, bukan siapa yang
 boleh membaca. Id percakapan dan waktu pesan dapat dibaca pihak yang mengetahui konfigurasi Firebase; isi pesan tidak.
+
+## Mengubah tampilan
+
+Kelas Tailwind yang dipakai di `resources/views` dikompilasi menjadi satu file statis, jadi **menjalankan aplikasi tetap tidak butuh Node**. Node hanya diperlukan kalau kamu mengubah kelas atau token desain:
+
+```bash
+npm run css          # kompilasi sekali (minify)
+npm run css:watch    # kompilasi otomatis saat file view berubah
+```
+
+Token warna dan font ada di `tailwind.config.js` (palet `g100`..`g900`, `ink`, `mute`, `line`, `mist`), komponen bersama (tombol, field, kartu, badge) ada di `resources/css/gawean.css`. Perintah di atas memakai Tailwind v3 lewat `npx`, terpisah dari konfigurasi Vite bawaan.
 
 ## Pengujian
 
