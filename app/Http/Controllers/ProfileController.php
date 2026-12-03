@@ -29,6 +29,13 @@ class ProfileController extends Controller
             $user->skills = ! empty($data['skills']) ? array_values($data['skills']) : null;
         }
 
+        // Tujuan pencairan (freelancer) / refund (client)
+        if ($user->is_freelancer || $user->is_client) {
+            $user->payout_provider = $data['payout_provider'];
+            $user->payout_account_number = $data['payout_account_number'];
+            $user->payout_account_name = trim($data['payout_account_name']);
+        }
+
         if ($request->hasFile('photo')) {
             $newPath = $request->file('photo')->store('avatars', 'public');
 

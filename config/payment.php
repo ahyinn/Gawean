@@ -51,4 +51,14 @@ return [
         ],
     ],
 
+    /*
+    | Tujuan pencairan dana freelancer: nama => jenis (bank | ewallet).
+    | Dipakai di form daftar freelancer & edit profil; admin transfer ke sini setelah pesanan selesai.
+    */
+    'payout_providers' => [
+        'BCA' => 'bank', 'BRI' => 'bank', 'BNI' => 'bank', 'Mandiri' => 'bank', 'BSI' => 'bank',
+        'CIMB Niaga' => 'bank', 'Permata' => 'bank', 'Bank Jago' => 'bank', 'SeaBank' => 'bank',
+        'DANA' => 'ewallet', 'OVO' => 'ewallet', 'GoPay' => 'ewallet', 'ShopeePay' => 'ewallet', 'LinkAja' => 'ewallet',
+    ],
+
 ];

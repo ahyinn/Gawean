@@ -13,6 +13,8 @@ class BecomeSellerRequest extends UpdateProfileRequest
         $rules = parent::rules();
         $rules['skills'] = ['nullable', 'array', 'max:8'];
         $rules['skills.*'] = ['string', 'max:30'];
+        // Pendaftar baru wajib mengisi tujuan pencairan dana
+        $rules += $this->payoutRules();
 
         return $rules;
     }

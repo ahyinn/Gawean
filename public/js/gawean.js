@@ -181,4 +181,91 @@
     $$('[data-flash-close]').forEach(function (b) {
         b.addEventListener('click', function () { var f = b.closest('[data-flash]'); if (f) f.remove(); });
     });
+
+    /* Minta revisi: tombol [data-revision-toggle="id-form"] membuka/menutup form catatan */
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-revision-toggle]');
+        if (!btn) return;
+        var form = document.getElementById(btn.getAttribute('data-revision-toggle'));
+        if (!form) return;
+        form.hidden = !form.hidden;
+        $$('[data-revision-toggle="' + form.id + '"]').forEach(function (b) { b.setAttribute('aria-expanded', form.hidden ? 'false' : 'true'); });
+        if (!form.hidden) { var t = form.querySelector('textarea'); if (t) t.focus(); }
+    });
+
+    /* Upload banyak file: <form data-multi-upload> .. <div data-multi-drop><input type=file multiple data-multi-input></div> <ul data-multi-list> */
+    $$('[data-multi-upload]').forEach(function (form) {
+        var input = form.querySelector('[data-multi-input]');
+        var drop = form.querySelector('[data-multi-drop]');
+        var list = form.querySelector('[data-multi-list]');
+        if (!input || !list) return;
+        function fmt(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+        function render() {
+            list.innerHTML = '';
+            var files = Array.prototype.slice.call(input.files || []);
+            list.hidden = files.length === 0;
+            files.forEach(function (f) {
+                var li = document.createElement('li');
+                li.className = 'flex items-center gap-3 rounded-lg border border-line bg-white p-3 text-sm';
+                var icon = document.createElement('i'); icon.className = 'bi bi-file-earmark-check text-xl text-g700';
+                var name = document.createElement('span'); name.className = 'min-w-0 flex-1 truncate font-medium'; name.textContent = f.name;
+                var size = document.createElement('span'); size.className = 'shrink-0 text-xs text-mute'; size.textContent = fmt(f.size);
+                li.appendChild(icon); li.appendChild(name); li.appendChild(size);
+                list.appendChild(li);
+            });
+        }
+        input.addEventListener('change', render);
+        if (drop) {
+            ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('is-over'); }); });
+            ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('is-over'); }); });
+            drop.addEventListener('drop', function (e) {
+                if (e.dataTransfer && e.dataTransfer.files.length) { input.files = e.dataTransfer.files; render(); }
+            });
+        }
+    });
+
+    /* Slide kategori beranda: <div data-hero-slider> [data-slide] .. [data-dot] [data-prev] [data-next] */
+    $$('[data-hero-slider]').forEach(function (box) {
+        var slides = $$('[data-slide]', box);
+        var dots = $$('[data-dot]', box);
+        if (slides.length < 2) return;
+        var i = 0, timer = null;
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        function show(n) {
+            i = (n + slides.length) % slides.length;
+            slides.forEach(function (s, k) {
+                var on = k === i;
+                s.classList.toggle('is-active', on);
+                if (on) { s.removeAttribute('aria-hidden'); s.removeAttribute('tabindex'); }
+                else { s.setAttribute('aria-hidden', 'true'); s.setAttribute('tabindex', '-1'); }
+            });
+            dots.forEach(function (d, k) { d.classList.toggle('is-active', k === i); });
+        }
+        function stop() { if (timer) { clearInterval(timer); timer = null; } }
+        function start() { if (reduce || timer) return; timer = setInterval(function () { show(i + 1); }, 5000); }
+        var prev = box.querySelector('[data-prev]'), next = box.querySelector('[data-next]');
+        if (prev) prev.addEventListener('click', function () { show(i - 1); stop(); start(); });
+        if (next) next.addEventListener('click', function () { show(i + 1); stop(); start(); });
+        dots.forEach(function (d, k) { d.addEventListener('click', function () { show(k); stop(); start(); }); });
+        box.addEventListener('mouseenter', stop);
+        box.addEventListener('mouseleave', start);
+        box.addEventListener('focusin', stop);
+        box.addEventListener('focusout', start);
+        box.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowLeft') { show(i - 1); }
+            else if (e.key === 'ArrowRight') { show(i + 1); }
+        });
+        /* Geser di layar sentuh */
+        var x0 = null;
+        box.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; stop(); }, { passive: true });
+        box.addEventListener('touchend', function (e) {
+            if (x0 !== null) {
+                var dx = e.changedTouches[0].clientX - x0;
+                if (Math.abs(dx) > 40) show(dx < 0 ? i + 1 : i - 1);
+            }
+            x0 = null; start();
+        });
+        document.addEventListener('visibilitychange', function () { document.hidden ? stop() : start(); });
+        start();
+    });
 })();

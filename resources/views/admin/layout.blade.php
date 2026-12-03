@@ -13,9 +13,11 @@
 <body class="bg-mist/40">
 @php
     $pendingPayments = \App\Models\Order::where('payment_status', 'menunggu_verifikasi')->count();
+    $pendingPayouts = \App\Models\Order::whereIn('payment_status', ['siap_dicairkan', 'menunggu_refund'])->count();
     $items = [
         ['admin.dashboard', 'admin.dashboard', 'bi-speedometer2', 'Dashboard', 0],
         ['admin.payments', 'admin.payments', 'bi-shield-check', 'Verifikasi pembayaran', $pendingPayments],
+        ['admin.payouts', 'admin.payouts*', 'bi-cash-coin', 'Pencairan & refund', $pendingPayouts],
         ['admin.orders', 'admin.orders', 'bi-bag-check', 'Semua pesanan', 0],
         ['admin.users', 'admin.users', 'bi-people', 'Pengguna', 0],
         ['admin.services', 'admin.services', 'bi-briefcase', 'Jasa', 0],

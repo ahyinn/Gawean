@@ -103,3 +103,15 @@
 
     .line-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 }
+
+/* Linimasa riwayat pesanan (halaman detail pesanan) */
+.tl { position: relative; margin: 0; padding: 0; list-style: none; }
+.tl-item { position: relative; display: flex; gap: 14px; padding-bottom: 22px; }
+.tl-item:last-child { padding-bottom: 0; }
+.tl-item::before { content: ""; position: absolute; left: 15px; top: 34px; bottom: 2px; width: 2px; background: #C2DFE3; }
+.tl-item:last-child::before { display: none; }
+.tl-dot { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 9999px; background: #E0FBFC; color: #2D6A4F; font-size: 15px; box-shadow: inset 0 0 0 1px #C2DFE3; }
+.tl-dot-ok { background: #D8F3DC; color: #1B4332; box-shadow: none; }
+.tl-dot-warn { background: #FDF1DC; color: #8A4B08; box-shadow: none; }
+.tl-dot-bad { background: #FDECEA; color: #B42318; box-shadow: none; }
+.tl-body { min-width: 0; flex: 1; padding-top: 4px; }

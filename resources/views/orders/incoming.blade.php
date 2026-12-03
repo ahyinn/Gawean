@@ -38,7 +38,9 @@
                         @endif
 
                         <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-line/70 pt-4">
-                            @if($order->isHeld())
+                            @if($order->status === 'dibatalkan')
+                                <p class="text-sm italic text-mute"><i class="bi bi-slash-circle"></i> Pesanan dibatalkan pembeli sebelum membayar.</p>
+                            @elseif($order->isHeld())
                                 @if($order->status === 'menunggu')
                                     <form method="POST" action="{{ route('orders.updateStatus', $order) }}">
                                         @csrf @method('PATCH')
@@ -50,12 +52,9 @@
                                         <input type="hidden" name="status" value="ditolak">
                                         <button class="btn btn-danger btn-sm">Tolak</button>
                                     </form>
-                                @elseif($order->status === 'diterima')
-                                    <form method="POST" action="{{ route('orders.updateStatus', $order) }}">
-                                        @csrf @method('PATCH')
-                                        <input type="hidden" name="status" value="dikirim">
-                                        <button class="btn btn-primary btn-sm"><i class="bi bi-box-seam"></i> Kirim hasil</button>
-                                    </form>
+                                @elseif($order->canDeliver())
+                                    <a href="{{ route('orders.show', $order) }}#kirim-hasil" class="btn btn-primary btn-sm"><i class="bi bi-cloud-arrow-up"></i> {{ $order->status === 'revisi' ? 'Kirim hasil revisi' : 'Kirim hasil' }}</a>
+                                    @if($order->status === 'revisi')<span class="text-sm text-warn"><i class="bi bi-arrow-repeat"></i> Pembeli meminta revisi. Baca catatannya di detail pesanan.</span>@endif
                                 @elseif($order->status === 'dikirim')
                                     <p class="text-sm italic text-mute"><i class="bi bi-hourglass-split"></i> Hasil sudah dikirim. Menunggu pembeli mengonfirmasi selesai atau meminta revisi.</p>
                                 @endif
@@ -67,7 +66,10 @@
                                 <p class="text-sm italic text-mute"><i class="bi bi-clock-history"></i> Menunggu pembeli menyelesaikan pembayaran.</p>
                             @endif
 
-                            <div class="ml-auto"><x-chat-button :target="$order->buyer" class="btn btn-outline btn-sm" label="Chat pembeli" /></div>
+                            <div class="ml-auto flex flex-wrap gap-2">
+                                <a href="{{ route('orders.show', $order) }}" class="btn btn-outline btn-sm"><i class="bi bi-eye"></i> Lihat detail</a>
+                                <x-chat-button :target="$order->buyer" class="btn btn-outline btn-sm" label="Chat pembeli" />
+                            </div>
                         </div>
                     </div>
                 </li>

@@ -50,8 +50,12 @@
                         <p class="text-mute">Menunggu pembeli upload ulang bukti.</p>
                     @elseif($order->payment_status === 'held')
                         <p class="text-g800"><i class="bi bi-shield-lock"></i> Sudah diverifikasi, menunggu keputusan freelancer.</p>
+                    @elseif($order->payment_status === 'siap_dicairkan')
+                        <a href="{{ route('admin.payouts') }}" class="btn btn-primary btn-sm btn-block"><i class="bi bi-cash-coin"></i> Transfer ke freelancer</a>
                     @elseif($order->payment_status === 'dicairkan')
-                        <p class="text-g800"><i class="bi bi-check-circle"></i> Pesanan selesai, dana sudah cair.</p>
+                        <p class="text-g800"><i class="bi bi-check-circle"></i> Pesanan selesai, dana sudah ditransfer ke freelancer.</p>
+                    @elseif($order->payment_status === 'menunggu_refund')
+                        <a href="{{ route('admin.payouts') }}#refund" class="btn btn-primary btn-sm btn-block"><i class="bi bi-arrow-counterclockwise"></i> Refund ke pembeli</a>
                     @elseif($order->payment_status === 'refunded')
                         <p class="text-mute"><i class="bi bi-arrow-counterclockwise"></i> Pesanan ditolak freelancer, dana dikembalikan.</p>
                     @endif

@@ -315,3 +315,33 @@ body{color:var(--fv-text)}
   .fv-hero video,.fv-hero-bg{order:0;height:240px;border-radius:28px}
   .fv-hero-in{order:1}.fv-banner{border-radius:28px}
 }
+
+/* Slide kategori di beranda tamu */
+.fv-hero-slider{position:relative;order:2;width:100%;height:min(560px,62vh);border-radius:36px;overflow:hidden;background:#0c3d33;isolation:isolate}
+.fv-slides{position:absolute;inset:0}
+.fv-slide{position:absolute;inset:0;display:block;color:#fff;text-decoration:none;opacity:0;visibility:hidden;transition:opacity .7s ease,visibility .7s}
+.fv-slide.is-active{opacity:1;visibility:visible;z-index:1}
+.fv-slide>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.07);transition:transform 6s ease-out}
+.fv-slide.is-active>img{transform:scale(1)}
+.fv-slide-ph{position:absolute;inset:0;display:grid;place-items:center;font-size:110px;color:rgba(255,255,255,.88)}
+.fv-slide-cap{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:96px 32px 76px;background:linear-gradient(0deg,rgba(6,28,21,.88) 0,rgba(6,28,21,.45) 55%,transparent 100%)}
+.fv-slide-cap strong{font-family:'Plus Jakarta Sans',Inter,sans-serif;font-size:clamp(26px,3vw,40px);font-weight:800;line-height:1.1;letter-spacing:-.03em}
+.fv-slide-tag{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.2);backdrop-filter:blur(6px);font-size:13px;font-weight:600}
+.fv-slide-go{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:600;opacity:.92}
+.fv-slide:hover .fv-slide-go i{transform:translateX(4px)}
+.fv-slide-go i{transition:transform .2s}
+.fv-slider-ctl{position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;align-items:center;justify-content:space-between;padding:0 24px 22px 32px;pointer-events:none}
+.fv-slider-ctl>*{pointer-events:auto}
+.fv-dots{display:flex;gap:8px}
+.fv-dots button{width:10px;height:10px;padding:0;border:0;border-radius:999px;background:rgba(255,255,255,.45);cursor:pointer;transition:width .25s,background .25s}
+.fv-dots button.is-active{width:30px;background:#fff}
+.fv-arrows{display:flex;gap:8px}
+.fv-arrows button{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:50%;background:rgba(255,255,255,.9);color:var(--fv-ink);font-size:16px;cursor:pointer}
+.fv-arrows button:hover{background:#fff}
+@media (prefers-reduced-motion:reduce){.fv-slide,.fv-slide>img{transition:none}}
+@media (max-width:899px){
+  .fv-hero-slider{order:0;height:260px;border-radius:28px}
+  .fv-slide-cap{padding:60px 20px 56px}
+  .fv-slide-ph{font-size:72px}
+  .fv-slider-ctl{padding:0 16px 14px 20px}
+}

@@ -109,6 +109,7 @@ class AdminController extends Controller
 
         $user->orders()->whereNotNull('payment_proof')->pluck('payment_proof')
             ->each(fn ($path) => Order::deleteProofFile($path));
+        $user->orders->each->deleteDeliveryFiles();
         $user->services->each->deleteWithFiles();
         if ($user->photo) {
             Storage::disk('public')->delete($user->photo);
@@ -196,5 +197,98 @@ class AdminController extends Controller
     {
         $orders = Order::with(['service.user', 'buyer'])->latest()->paginate(15);
         return view('admin.orders', compact('orders'));
+    }
+
+    // ===== Pencairan dana ke freelancer =====
+    public function payouts()
+    {
+        $waiting = Order::with(['service.user', 'buyer'])
+            ->where('payment_status', Order::PAY_SIAP_CAIR)
+            ->oldest('updated_at')
+            ->get();
+
+        $done = Order::with(['service.user'])
+            ->where('payment_status', Order::PAY_DICAIRKAN)
+            ->latest('paid_out_at')
+            ->take(15)
+            ->get();
+
+        $refundWaiting = Order::with(['service', 'buyer'])
+            ->where('payment_status', Order::PAY_SIAP_REFUND)
+            ->oldest('updated_at')
+            ->get();
+
+        $refundDone = Order::with(['service', 'buyer'])
+            ->where('payment_status', Order::PAY_REFUNDED)
+            ->whereNotNull('refunded_at')
+            ->latest('refunded_at')
+            ->take(15)
+            ->get();
+
+        return view('admin.payouts', compact('waiting', 'done', 'refundWaiting', 'refundDone'));
+    }
+
+    public function markPaidOut(Request $request, Order $order)
+    {
+        abort_unless($order->payment_status === Order::PAY_SIAP_CAIR, 403);
+
+        $data = $request->validate([
+            'payout_note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $order->loadMissing('service.user');
+        $freelancer = $order->service->user;
+
+        // Jangan tandai "sudah dicairkan" kalau tujuan transfer belum diketahui
+        if (! $freelancer->hasPayoutAccount()) {
+            return back()->with('error', 'Freelancer belum mengisi rekening / e-wallet. Hubungi dulu lewat chat, lalu coba lagi.');
+        }
+
+        $order->update([
+            'payment_status' => Order::PAY_DICAIRKAN,
+            'paid_out_at' => now(),
+            'payout_note' => $data['payout_note'] ?? null,
+        ]);
+
+        $freelancer->notify(new GaweanNotification(
+            'Dana sudah ditransfer',
+            'Pembayaran pesanan "'.$order->service->title.'" (Rp '.number_format($order->price, 0, ',', '.').') sudah ditransfer ke '.$freelancer->payout_provider.' '.$freelancer->payout_account_number.'.',
+            route('orders.show', $order, false),
+            'bi-cash-coin'
+        ));
+
+        return back()->with('success', 'Pencairan pesanan #'.$order->id.' ditandai sudah ditransfer.');
+    }
+
+    // Refund ke pembeli setelah freelancer menolak pesanan yang dananya sudah ditahan
+    public function markRefunded(Request $request, Order $order)
+    {
+        abort_unless($order->payment_status === Order::PAY_SIAP_REFUND, 403);
+
+        $data = $request->validate([
+            'refund_note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $order->loadMissing(['service', 'buyer']);
+        $buyer = $order->buyer;
+
+        if (! $buyer->hasPayoutAccount()) {
+            return back()->with('error', 'Pembeli belum mengisi rekening / e-wallet. Hubungi dulu lewat chat, lalu coba lagi.');
+        }
+
+        $order->update([
+            'payment_status' => Order::PAY_REFUNDED,
+            'refunded_at' => now(),
+            'refund_note' => $data['refund_note'] ?? null,
+        ]);
+
+        $buyer->notify(new GaweanNotification(
+            'Dana dikembalikan',
+            'Dana pesanan "'.$order->service->title.'" (Rp '.number_format($order->price, 0, ',', '.').') sudah dikembalikan ke '.$buyer->payout_provider.' '.$buyer->payout_account_number.'.',
+            route('orders.show', $order, false),
+            'bi-arrow-counterclockwise'
+        ));
+
+        return back()->with('success', 'Refund pesanan #'.$order->id.' ditandai sudah ditransfer.');
     }
 }

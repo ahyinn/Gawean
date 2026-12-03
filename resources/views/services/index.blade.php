@@ -87,8 +87,52 @@
 @else
 @guest
 {{-- ============================ BERANDA TAMU ============================ --}}
+@php
+    // Satu gambar jasa terbaru per kategori, dipakai untuk slide beranda & kartu "Jasa populer"
+    $popularImages = \App\Models\Service::whereNotNull('image')->latest()->get(['category_id', 'image'])->unique('category_id')->pluck('image', 'category_id');
+    $slideGradients = [
+        'linear-gradient(150deg,#cdeee0 0,#0f9d76 68%,#0c3d33 100%)',
+        'linear-gradient(150deg,#d9e6fb 0,#3b82a6 68%,#0f3a4d 100%)',
+        'linear-gradient(150deg,#efe3a6 0,#52a77a 68%,#0c3d33 100%)',
+        'linear-gradient(150deg,#f3d4ea 0,#7c6bb3 68%,#2a1f5c 100%)',
+        'linear-gradient(150deg,#fbd9d0 0,#d9715b 68%,#5c1f14 100%)',
+    ];
+@endphp
 <section class="fv-hero">
-    @if(file_exists(public_path('video/hero.mp4')))
+    @if($categories->isNotEmpty())
+        {{-- Slide gambar per kategori: klik slide untuk membuka kategorinya --}}
+        <div class="fv-hero-slider" data-hero-slider role="region" aria-roledescription="carousel" aria-label="Kategori jasa">
+            <div class="fv-slides">
+                @foreach($categories as $c)
+                    <a href="{{ route('home', ['category' => $c->id]) }}" class="fv-slide {{ $loop->first ? 'is-active' : '' }}" data-slide @unless($loop->first) aria-hidden="true" tabindex="-1" @endunless aria-label="{{ $c->name }}">
+                        @if(isset($popularImages[$c->id]))
+                            <img src="{{ asset('storage/'.$popularImages[$c->id]) }}" alt="" @if(! $loop->first) loading="lazy" @endif>
+                        @else
+                            <span class="fv-slide-ph" style="background:{{ $slideGradients[$loop->index % count($slideGradients)] }}"><i class="bi {{ $c->icon }}"></i></span>
+                        @endif
+                        <span class="fv-slide-cap">
+                            <span class="fv-slide-tag"><i class="bi {{ $c->icon }}"></i> {{ $c->services_count }} jasa</span>
+                            <strong>{{ $c->name }}</strong>
+                            <span class="fv-slide-go">Lihat jasa <i class="bi bi-arrow-right"></i></span>
+                        </span>
+                    </a>
+                @endforeach
+            </div>
+            @if($categories->count() > 1)
+                <div class="fv-slider-ctl">
+                    <div class="fv-dots" role="tablist" aria-label="Pilih slide">
+                        @foreach($categories as $c)
+                            <button type="button" data-dot class="{{ $loop->first ? 'is-active' : '' }}" aria-label="Slide {{ $c->name }}"></button>
+                        @endforeach
+                    </div>
+                    <div class="fv-arrows">
+                        <button type="button" data-prev aria-label="Slide sebelumnya"><i class="bi bi-chevron-left"></i></button>
+                        <button type="button" data-next aria-label="Slide berikutnya"><i class="bi bi-chevron-right"></i></button>
+                    </div>
+                </div>
+            @endif
+        </div>
+    @elseif(file_exists(public_path('video/hero.mp4')))
         <video autoplay muted loop playsinline preload="metadata" aria-hidden="true"
                @if(file_exists(public_path('video/hero.jpg'))) poster="{{ asset('video/hero.jpg') }}" @endif>
             <source src="{{ asset('video/hero.mp4') }}" type="video/mp4">
@@ -114,7 +158,6 @@
 @php
     $statFreelancers = \App\Models\User::where('is_freelancer', true)->count();
     $statServices = \App\Models\Service::count();
-    $popularImages = \App\Models\Service::whereNotNull('image')->latest()->get(['category_id', 'image'])->unique('category_id')->pluck('image', 'category_id');
     $pastels = ['#c9f0dc', '#fbd9d0', '#efe3a6', '#d9e6fb', '#f3d4ea', '#dcd6f7'];
 @endphp
 

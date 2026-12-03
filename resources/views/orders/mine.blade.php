@@ -7,10 +7,11 @@
     $group = function ($o) {
         if ($o->status === 'selesai') return 'selesai';
         if ($o->status === 'ditolak') return 'ditolak';
+        if ($o->status === 'dibatalkan') return 'batal';
         if (in_array($o->payment_status, ['belum_bayar', 'menunggu_verifikasi', 'ditolak_verifikasi'])) return 'bayar';
         return 'berjalan';
     };
-    $counts = ['semua' => $orders->count(), 'bayar' => 0, 'berjalan' => 0, 'selesai' => 0, 'ditolak' => 0];
+    $counts = ['semua' => $orders->count(), 'bayar' => 0, 'berjalan' => 0, 'selesai' => 0, 'ditolak' => 0, 'batal' => 0];
     foreach ($orders as $o) { $counts[$group($o)]++; }
 @endphp
 
@@ -28,7 +29,7 @@
         </div>
     @else
         <div class="mt-6 flex gap-2 overflow-x-auto pb-1" style="scrollbar-width:none" id="orderFilters">
-            @foreach(['semua' => 'Semua', 'bayar' => 'Menunggu pembayaran', 'berjalan' => 'Sedang berjalan', 'selesai' => 'Selesai', 'ditolak' => 'Ditolak'] as $key => $label)
+            @foreach(['semua' => 'Semua', 'bayar' => 'Menunggu pembayaran', 'berjalan' => 'Sedang berjalan', 'selesai' => 'Selesai', 'ditolak' => 'Ditolak', 'batal' => 'Dibatalkan'] as $key => $label)
                 <button type="button" data-filter="{{ $key }}" class="chip {{ $key === 'semua' ? 'chip-active' : '' }}">{{ $label }} ({{ $counts[$key] }})</button>
             @endforeach
         </div>
@@ -63,11 +64,15 @@
                             @if($order->canUploadProof())
                                 <a href="{{ route('orders.pay', $order) }}" class="btn btn-primary btn-sm">{{ $order->payment_status === 'ditolak_verifikasi' ? 'Upload ulang bukti' : 'Bayar sekarang' }}</a>
                             @endif
+                            <a href="{{ route('orders.show', $order) }}" class="btn btn-outline btn-sm"><i class="bi bi-eye"></i> Lihat detail</a>
+                            @include('orders._cancel-form', ['order' => $order])
                             <x-chat-button :target="$freelancer" class="btn btn-outline btn-sm" />
                         </div>
                     </div>
 
-                    @if($order->payment_status === 'menunggu_verifikasi')
+                    @if($order->status === 'dibatalkan')
+                        <div class="flex items-center gap-2 border-t border-line bg-mist/60 px-5 py-3 text-sm text-mute"><i class="bi bi-slash-circle"></i> Pesanan ini kamu batalkan sebelum pembayaran.</div>
+                    @elseif($order->payment_status === 'menunggu_verifikasi')
                         <div class="flex items-center gap-2 border-t border-line bg-mist/60 px-5 py-3 text-sm text-mute"><i class="bi bi-hourglass-split"></i> Bukti transfer sedang diperiksa admin Gawean.</div>
                     @elseif($order->payment_status === 'ditolak_verifikasi')
                         <div class="border-t border-bad/20 bg-bad-soft px-5 py-3 text-sm text-bad"><i class="bi bi-x-circle-fill"></i> Bukti ditolak{{ $order->verification_note ? ': '.$order->verification_note : '.' }}</div>
@@ -75,26 +80,25 @@
                         <div class="flex items-center gap-2 border-t border-line bg-g100 px-5 py-3 text-sm text-g800"><i class="bi bi-shield-lock-fill"></i> Dana ditahan Gawean sampai kamu mengonfirmasi pesanan selesai.</div>
                     @endif
 
-                    @if($order->status === 'dikirim' && $order->isHeld())
-                        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-g100 px-5 py-4">
-                            <p class="min-w-0 flex-1 text-sm text-g800"><i class="bi bi-box-seam"></i> <strong>Freelancer sudah mengirim hasil.</strong> Periksa dulu, lalu konfirmasi selesai agar dana diteruskan, atau minta revisi.</p>
-                            <div class="flex gap-2">
-                                <form method="POST" action="{{ route('orders.confirmDelivery', $order) }}" onsubmit="return confirm('Konfirmasi pesanan selesai? Dana akan diteruskan ke freelancer.')">
-                                    @csrf @method('PATCH')
-                                    <input type="hidden" name="action" value="selesai">
-                                    <button class="btn btn-primary btn-sm"><i class="bi bi-check2-all"></i> Konfirmasi selesai</button>
-                                </form>
-                                <form method="POST" action="{{ route('orders.confirmDelivery', $order) }}">
-                                    @csrf @method('PATCH')
-                                    <input type="hidden" name="action" value="revisi">
-                                    <button class="btn btn-outline btn-sm"><i class="bi bi-arrow-repeat"></i> Minta revisi</button>
-                                </form>
+                    @if($order->canBeConfirmed())
+                        @php $fileCount = $order->deliveries->last()?->files->count() ?? 0; @endphp
+                        <div class="border-t border-line bg-g100 px-5 py-4">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <p class="min-w-0 flex-1 text-sm text-g800"><i class="bi bi-box-seam"></i> <strong>Freelancer sudah mengirim hasil{{ $fileCount ? ' ('.$fileCount.' file)' : '' }}.</strong> Lihat dan unduh dulu, lalu konfirmasi selesai agar dana diteruskan, atau minta revisi dengan catatan.</p>
+                                <a href="{{ route('orders.show', $order) }}#riwayat" class="btn btn-primary btn-sm"><i class="bi bi-download"></i> Lihat &amp; unduh hasil</a>
                             </div>
+                            <div class="mt-3">@include('orders._buyer-actions', ['order' => $order])</div>
+                        </div>
+                    @elseif($order->status === 'revisi')
+                        <div class="border-t border-warn/20 bg-warn-soft px-5 py-3 text-sm">
+                            <i class="bi bi-arrow-repeat"></i> <strong>Revisi sudah diminta.</strong> Menunggu freelancer mengirim hasil terbaru.
+                            @if($order->revisions->last())<span class="mt-1 block break-words text-mute">Catatanmu: {{ \Illuminate\Support\Str::limit($order->revisions->last()->note, 160) }}</span>@endif
                         </div>
                     @endif
 
                     @if($order->status === 'selesai')
                         <div class="border-t border-line px-5 py-4">
+                            <a href="{{ route('orders.show', $order) }}#riwayat" class="btn btn-outline btn-sm mb-3"><i class="bi bi-download"></i> Unduh hasil</a>
                             @if($order->review)
                                 <div class="flex flex-wrap items-center gap-3 text-sm">
                                     <span class="font-semibold">Ulasanmu</span>

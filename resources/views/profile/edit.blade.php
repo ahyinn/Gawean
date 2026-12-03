@@ -92,6 +92,14 @@
                             @if($skillsError)<div class="err">{{ $skillsError }}</div>@endif
                             <p class="help">Pisahkan dengan koma. Maksimal 8 keahlian, tiap keahlian maksimal 30 karakter.</p>
                         </div>
+
+                    @endif
+
+                    @if($user->is_freelancer || $user->is_client)
+                        @unless($user->hasPayoutAccount())
+                            <div class="rounded-xl border border-warn/30 bg-warn-soft p-3 text-sm"><i class="bi bi-exclamation-triangle"></i> Kamu belum mengisi rekening / e-wallet. {{ $user->is_freelancer ? 'Isi dulu supaya bisa menerima pesanan dan pembayaran.' : 'Isi dulu supaya bisa memesan jasa.' }}</div>
+                        @endunless
+                        @include('profile._payout', ['user' => $user])
                     @endif
 
                     <div class="flex flex-wrap gap-3 pt-2">

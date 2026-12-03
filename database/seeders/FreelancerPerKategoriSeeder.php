@@ -47,10 +47,10 @@ class FreelancerPerKategoriSeeder extends Seeder
     private const LAST_NAMES = [
         'Pratama', 'Ayu', 'Ramadhan', 'Lestari', 'Saputra', 'Permata', 'Firmansyah', 'Sari', 'Aditya', 'Anjani',
         'Kurniawan', 'Rahma', 'Malik', 'Wijaya', 'Hidayat', 'Putri', 'Nugroho', 'Maulana', 'Santoso', 'Wulandari',
-        'Setiawan', 'Utami', 'Prakoso', 'Rahmawati', 'Hakim', 'Kusuma', 'Siregar', 'Nasution', 'Hasibuan', 'Lubis',
+        'Setiawan', 'Utami', 'Prakoso', 'Rahmawati', 'Hakim', 'Kusuma', 'Anggraini', 'Cahyono', 'Hartono', 'Kusumawati',
         'Pangestu', 'Handayani', 'Susanto', 'Fadillah', 'Mahendra', 'Puspita', 'Irawan', 'Safitri', 'Budiman', 'Amalia',
         'Gunawan', 'Oktaviani', 'Syahputra', 'Febriani', 'Wibowo', 'Maharani', 'Halim', 'Yulianti', 'Darmawan', 'Novita',
-        'Alamsyah', 'Purnama', 'Ginting', 'Damayanti', 'Hutapea', 'Rosalina', 'Tanjung', 'Marpaung', 'Kartika', 'Sembiring',
+        'Alamsyah', 'Purnama', 'Laksana', 'Damayanti', 'Mulyadi', 'Rosalina', 'Wahyudi', 'Suryadi', 'Kartika', 'Fauzi',
     ];
 
     private const CAMPUSES = [
@@ -323,7 +323,7 @@ class FreelancerPerKategoriSeeder extends Seeder
             $jurusan = self::pick(['Manajemen', 'Akuntansi', 'Ilmu Komunikasi', 'Sistem Informasi', 'Teknik Industri', 'Hukum', 'Psikologi']);
             $clients[] = [
                 'name' => $name,
-                'email' => 'klien.'.self::slug($name).'@gawean.test',
+                'email' => self::slug($name).'@gmail.com',
                 'bio' => 'Mahasiswa yang sering butuh bantuan kreatif untuk tugas, organisasi, dan usaha kecil.',
                 'campus' => $jurusan.' · '.self::pick(self::CAMPUSES),
             ];
@@ -376,7 +376,7 @@ class FreelancerPerKategoriSeeder extends Seeder
                     'category_id' => $category['id'],
                     'category_name' => $category['name'],
                     'name' => $name,
-                    'email' => self::slug($name).'@gawean.test',
+                    'email' => self::slug($name).'@gmail.com',
                     'bio' => $bio,
                     'campus' => $jurusan.' · '.$kampus,
                     'skills' => $skills,

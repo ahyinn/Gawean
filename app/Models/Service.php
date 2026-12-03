@@ -37,6 +37,8 @@ class Service extends Model
         $this->orders()->whereNotNull('payment_proof')->pluck('payment_proof')
             ->each(fn ($path) => Order::deleteProofFile($path));
 
+        $this->orders->each->deleteDeliveryFiles();
+
         if ($this->image) {
             Storage::disk('public')->delete($this->image);
         }

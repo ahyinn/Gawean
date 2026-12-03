@@ -18,7 +18,7 @@
     <form method="POST" action="{{ route('seller.store') }}" enctype="multipart/form-data" data-wizard class="mx-auto max-w-2xl">
         @csrf
         <div class="text-center">
-            <p class="text-sm font-semibold text-g700" data-step-label>Langkah 1 dari 3</p>
+            <p class="text-sm font-semibold text-g700" data-step-label>Langkah 1 dari 4</p>
             <h1 class="mt-1">Buat profil freelancermu</h1>
             <p class="mt-2 text-mute">Profil yang lengkap membuat client lebih percaya. Kamu bisa mengubahnya lagi kapan saja.</p>
         </div>
@@ -81,6 +81,12 @@
                     @if($skillsError)<div class="err">{{ $skillsError }}</div>@endif
                     <p class="help">Pisahkan dengan koma. Maksimal 8 keahlian, tiap keahlian maksimal 30 karakter.</p>
                 </div>
+            </section>
+
+            {{-- Langkah 4 --}}
+            <section data-step class="space-y-5">
+                <h2>Pencairan dana</h2>
+                @include('profile._payout', ['user' => $user])
                 <div class="rounded-xl bg-g100 p-4 text-sm text-g800">
                     <i class="bi bi-info-circle mr-1"></i> Setelah menyimpan, kamu akan diarahkan untuk menambahkan jasa pertamamu.
                 </div>

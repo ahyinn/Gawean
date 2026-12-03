@@ -4,6 +4,10 @@
     <span class="pill pill-warn"><i class="bi bi-hourglass-split"></i> Menunggu konfirmasi</span>
 @elseif($status === 'diterima')
     <span class="pill pill-info"><i class="bi bi-check2-circle"></i> Diterima</span>
+@elseif($status === 'dibatalkan')
+    <span class="pill pill-mute"><i class="bi bi-slash-circle"></i> Dibatalkan</span>
+@elseif($status === 'revisi')
+    <span class="pill pill-warn"><i class="bi bi-arrow-repeat"></i> Revisi diminta</span>
 @elseif($status === 'dikirim')
     <span class="pill pill-info"><i class="bi bi-box-seam"></i> Hasil dikirim</span>
 @elseif($status === 'selesai')

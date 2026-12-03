@@ -29,6 +29,17 @@ class User extends Authenticatable
         ];
     }
 
+    // Rekening / e-wallet tujuan pencairan dana (freelancer)
+    public function hasPayoutAccount(): bool
+    {
+        return filled($this->payout_provider) && filled($this->payout_account_number) && filled($this->payout_account_name);
+    }
+
+    public function payoutTypeLabel(): string
+    {
+        return (config('payment.payout_providers')[$this->payout_provider] ?? 'bank') === 'ewallet' ? 'E-wallet' : 'Rekening bank';
+    }
+
     public function services()
     {
         return $this->hasMany(Service::class);

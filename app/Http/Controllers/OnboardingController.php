@@ -36,6 +36,12 @@ class OnboardingController extends Controller
             return redirect()->route('seller.create');
         }
 
+        // Client wajib punya rekening / e-wallet untuk refund
+        if ($user->is_client && ! $user->hasPayoutAccount()) {
+            return redirect()->route('profile.edit')
+                ->with('success', 'Peran tersimpan. Lengkapi rekening / e-wallet supaya dana bisa dikembalikan kalau ada pesanan yang ditolak.');
+        }
+
         return redirect()->route('home')->with('success', 'Peran berhasil disimpan. Selamat datang di Gawean!');
     }
 
@@ -61,6 +67,10 @@ class OnboardingController extends Controller
         $user->campus = ($jurusan && $kampus) ? $jurusan.' · '.$kampus : null;
         $user->skills = ! empty($data['skills']) ? array_values($data['skills']) : null;
         $user->is_freelancer = true;
+
+        $user->payout_provider = $data['payout_provider'];
+        $user->payout_account_number = $data['payout_account_number'];
+        $user->payout_account_name = trim($data['payout_account_name']);
 
         if ($request->hasFile('photo')) {
             $newPath = $request->file('photo')->store('avatars', 'public');

@@ -55,6 +55,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/pesanan/{order}/bayar', [OrderController::class, 'confirmPayment'])->name('orders.confirmPayment');
     Route::get('/pesanan-saya', [OrderController::class, 'mine'])->name('orders.mine');
     Route::get('/pesanan-masuk', [OrderController::class, 'incoming'])->name('orders.incoming');
+    Route::get('/pesanan/{order}', [OrderController::class, 'show'])->whereNumber('order')->name('orders.show');
+    Route::post('/pesanan/{order}/hasil', [OrderController::class, 'deliver'])->whereNumber('order')->middleware('throttle:20,1')->name('orders.deliver');
+    Route::get('/pesanan/{order}/hasil/{file}', [OrderController::class, 'file'])->whereNumber(['order', 'file'])->name('orders.file');
+    Route::patch('/pesanan/{order}/batal', [OrderController::class, 'cancel'])->whereNumber('order')->name('orders.cancel');
     Route::patch('/pesanan/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.updateStatus');
     Route::patch('/pesanan/{order}/konfirmasi', [OrderController::class, 'confirmDelivery'])->name('orders.confirmDelivery');
     Route::post('/pesanan/{order}/ulasan', [ReviewController::class, 'store'])->name('reviews.store');
@@ -100,6 +104,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/payments', [AdminController::class, 'payments'])->name('payments');
         Route::patch('/payments/{order}/verify', [AdminController::class, 'verifyPayment'])->name('payments.verify');
         Route::patch('/payments/{order}/reject', [AdminController::class, 'rejectPayment'])->name('payments.reject');
+
+        Route::get('/payouts', [AdminController::class, 'payouts'])->name('payouts');
+        Route::patch('/payouts/{order}/paid', [AdminController::class, 'markPaidOut'])->whereNumber('order')->name('payouts.paid');
+
+        Route::patch('/refunds/{order}/done', [AdminController::class, 'markRefunded'])->whereNumber('order')->name('refunds.done');
 
         Route::get('/users', [AdminController::class, 'users'])->name('users');
         Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');

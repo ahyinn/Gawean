@@ -135,6 +135,12 @@
                     <div><span class="block text-xs text-g800">Total bayar</span><strong class="font-head text-2xl text-g800">Rp {{ number_format($order->price, 0, ',', '.') }}</strong></div>
                     <i class="bi bi-cash-stack text-3xl text-g600"></i>
                 </div>
+                @if($order->canBeCancelled())
+                    <div class="mt-4 border-t border-line pt-4">
+                        <p class="mb-2 text-xs text-mute">Tidak jadi memesan? Pesanan bisa dibatalkan selama belum dibayar.</p>
+                        @include('orders._cancel-form', ['order' => $order, 'class' => 'btn btn-danger btn-sm w-full'])
+                    </div>
+                @endif
             </div>
         </aside>
     </div>

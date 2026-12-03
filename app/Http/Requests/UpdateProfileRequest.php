@@ -24,6 +24,11 @@ class UpdateProfileRequest extends FormRequest
 
             $this->merge(['skills' => $items]);
         }
+
+        // Nomor rekening: buang spasi, titik, dan tanda hubung
+        if (is_string($this->input('payout_account_number'))) {
+            $this->merge(['payout_account_number' => preg_replace('/[\s\-\.]+/', '', $this->input('payout_account_number'))]);
+        }
     }
 
     public function rules(): array
@@ -43,7 +48,22 @@ class UpdateProfileRequest extends FormRequest
             $rules['skills.*'] = ['string', 'max:30'];
         }
 
+        // Rekening / e-wallet wajib untuk freelancer (pencairan) dan client (refund)
+        if ($this->user()->is_freelancer || $this->user()->is_client) {
+            $rules += $this->payoutRules();
+        }
+
         return $rules;
+    }
+
+    // Rekening / e-wallet tujuan pencairan dana: wajib untuk freelancer
+    protected function payoutRules(): array
+    {
+        return [
+            'payout_provider' => ['required', 'in:'.implode(',', array_keys(config('payment.payout_providers')))],
+            'payout_account_number' => ['required', 'regex:/^[0-9]{6,20}$/'],
+            'payout_account_name' => ['required', 'string', 'max:100'],
+        ];
     }
 
     public function messages(): array
@@ -57,6 +77,12 @@ class UpdateProfileRequest extends FormRequest
             'kampus.not_regex' => 'Kampus tidak boleh memuat tanda "·".',
             'skills.max' => 'Keahlian maksimal 8 item.',
             'skills.*.max' => 'Setiap keahlian maksimal 30 karakter.',
+            'payout_provider.required' => 'Pilih bank atau e-wallet tujuanmu.',
+            'payout_provider.in' => 'Bank / e-wallet yang dipilih tidak tersedia.',
+            'payout_account_number.required' => 'Nomor rekening / e-wallet wajib diisi.',
+            'payout_account_number.regex' => 'Nomor hanya boleh angka (6-20 digit).',
+            'payout_account_name.required' => 'Nama pemilik rekening / e-wallet wajib diisi.',
+            'payout_account_name.max' => 'Nama pemilik maksimal 100 karakter.',
             'photo.mimes' => 'Foto harus berformat JPG, PNG, atau WEBP.',
             'photo.max' => 'Ukuran foto maksimal 2 MB.',
             'photo.uploaded' => 'Foto gagal diunggah. Pastikan ukurannya maksimal 2 MB.',
